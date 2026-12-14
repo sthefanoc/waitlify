@@ -1,6 +1,6 @@
 # Identity and proposed relationships
 
-Only User exists in application code today. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
+User and Campaign are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
 
 ```mermaid
 erDiagram
@@ -15,6 +15,17 @@ erDiagram
     boolean is_superuser
     datetime last_login
     datetime date_joined
+  }
+  CAMPAIGN {
+    uuid id PK
+    uuid owner_id FK
+    string name
+    string slug UK
+    text description
+    string status
+    date launch_date "nullable"
+    datetime created_at
+    datetime updated_at
   }
   SESSION {
     string session_key PK
@@ -52,6 +63,10 @@ The migration path runs in two steps. `0002_canonicalize_user_emails` makes `use
 `django_session` rows hold an encoded dictionary with the user id, the authentication backend and a fingerprint of the password hash. There is no foreign key. Changing a password changes the fingerprint, so every session created with the old password stops authenticating. A password change keeps the caller's own session by refreshing its fingerprint; a password reset keeps none. Expired rows remain until `python manage.py clearsessions` runs, which needs scheduling before production.
 
 Password reset tokens are not stored. Django derives them from the user id, password hash, last login and a timestamp, so they expire after `PASSWORD_RESET_TIMEOUT` and stop validating once the password changes.
+
+## Campaign ownership
+
+[Migration 0001](../../apps/api/modules/campaigns/migrations/0001_initial.py) adds a required foreign key to the configured user. Django cascades account deletion to campaigns. The owner, descending creation time and descending UUID form a composite index for the list. A unique index reserves each slug globally. Check constraints require a nonblank name, a canonical slug and a known status. The [write API](../api/campaigns.md) enforces transitions between statuses. Direct SQL does not enforce the transition graph.
 
 ## Future constraints
 

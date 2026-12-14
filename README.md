@@ -1,6 +1,6 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Campaigns and payments are future milestones.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Public pages and payments remain future work.
 
 ## Local setup
 
@@ -77,6 +77,12 @@ These optional environment variables affect authentication. Defaults suit local 
 
 Endpoints, throttle rates and security behavior are documented in the [authentication API reference](docs/api/authentication.md). Registration is limited to five attempts per hour per IP address, so repeated local testing may return HTTP 429. Throttle counters live in the per-process memory cache and reset when the Django server restarts.
 
+## Campaigns
+
+Run `python apps/api/manage.py migrate` with the virtual environment active, sign in and open **Campaigns** from the dashboard. Use `/campaigns/new` to create a private draft, then open `/campaigns/:id` to change status or `/campaigns/:id/edit` to change its details. Activation does not publish a page. Deletion permanently releases the slug.
+
+To check isolation locally, use two independent browser profiles. Create a campaign in each and try opening the other profile’s detail URL. Expect a missing campaign and no matching search result. See the [campaign contract](docs/api/campaigns.md) for authenticated write checks.
+
 ## Checks
 
 From the root with the virtual environment active and PostgreSQL running, use
@@ -108,6 +114,7 @@ pytest-django creates a separate test database. Use a local role allowed to crea
 - [Architecture and stack](docs/architecture/overview.md)
 - [Data model](docs/architecture/data-model.md)
 - [Authentication API reference](docs/api/authentication.md)
+- [Campaign API](docs/api/campaigns.md), [ownership decision](docs/decisions/0003-campaign-ownership.md), [acceptance checks](docs/milestones/03-multi-tenancy-and-campaigns.md) and [draft article](blog/03-django-multi-tenancy-campaign-management.md)
 - Decisions: [0001 foundation](docs/decisions/0001-foundation.md), [0002 session authentication](docs/decisions/0002-session-authentication.md)
 - Milestone checklists: [01 foundation](docs/milestones/01-foundation.md), [02 authentication](docs/milestones/02-authentication.md)
 - Engineering articles: [01 monorepo](blog/01-building-a-django-react-monorepo.md), [02 session authentication](blog/02-django-react-session-authentication.md)
