@@ -10,7 +10,7 @@ Implemented and locally validated on 2026-12-14. Owner review pending.
 - [x] Ruff lint and formatting, Django checks and 11 pytest tests pass.
 - [x] Clean npm install, Prettier, ESLint, strict TypeScript, 12 Vitest tests and production build pass.
 - [x] CI workflow, README, agent guide, architecture, ERD, ADR and draft article included.
-- [ ] Hosted CI pending verification on the PR.
+- [x] [Hosted API and web jobs](https://github.com/sthefanoc/waitlify/actions/runs/49294877636) passed on the foundation PR.
 - [ ] Owner decision on recommended MIT license. No license granted yet.
 - [ ] Manual browser and assistive technology checks unverified.
 

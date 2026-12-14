@@ -4,7 +4,7 @@ Waitlify is a waitlist platform in development. Milestone 01 provides a live API
 
 ## Local setup
 
-Use Python 3.12, Node 24 with npm, Git and Docker with Compose v2 or newer. Run from a fresh checkout. Before the foundation PR merges, use the feature branch.
+Use Python 3.12, Node 24 with npm, Git and Docker with Compose v2 or newer. Run from a fresh checkout. After the foundation PR merges, replace `feat/project-foundation` with `staging`.
 
 ```sh
 git clone -b feat/project-foundation https://github.com/sthefanoc/waitlify.git
