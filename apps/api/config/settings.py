@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "modules.accounts",
     "modules.campaigns",
+    "modules.questionnaires",
     "modules.health",
 ]
 

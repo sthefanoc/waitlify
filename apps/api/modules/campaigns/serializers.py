@@ -1,7 +1,10 @@
 from datetime import date
 
 from django.utils.text import slugify
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+
+from modules.questionnaires.serializers import PublicQuestion
 
 from .models import TRANSITIONS, Campaign, Status
 
@@ -9,12 +12,25 @@ PAGE_FIELDS = ("brand", "headline", "supporting_text", "cta", "theme", "centered
 
 
 class PublicPageSerializer(serializers.ModelSerializer):
+    questions = serializers.SerializerMethodField()
     launch_date = serializers.SerializerMethodField()
 
     class Meta:
         model = Campaign
-        fields = (*PAGE_FIELDS, "launch_date")
+        fields = (*PAGE_FIELDS, "launch_date", "questions")
         read_only_fields = fields
+
+    @extend_schema_field(PublicQuestion(many=True))
+    def get_questions(self, obj):
+        # Publication can change between the campaign and question reads.
+        if not obj.public_key:
+            return []
+        rows = obj.questions.filter(
+            campaign__status=Status.ACTIVE,
+            campaign__public_key=obj.public_key,
+            campaign__slug=obj.slug,
+        )
+        return PublicQuestion(rows, many=True).data
 
     def get_launch_date(self, obj) -> date | None:
         """Midnight UTC on this date. Hidden or unscheduled dates return null."""

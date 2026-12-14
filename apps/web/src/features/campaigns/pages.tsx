@@ -1,3 +1,4 @@
+import { Builder } from './Builder';
 import { PageEditor } from './PageEditor';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -378,12 +379,16 @@ function RecordPage({ id, edit }: { id: string; edit: boolean }) {
         </div>
       )}
       {item && (
-        <PageEditor
-          item={item}
-          busy={busy}
-          save={(design) => change(undefined, design)}
-          error={error}
-        />
+        <>
+          {' '}
+          <Builder key={item.id} item={item} />
+          <PageEditor
+            item={item}
+            busy={busy}
+            save={(design) => change(undefined, design)}
+            error={error}
+          />
+        </>
       )}
     </section>
   );
