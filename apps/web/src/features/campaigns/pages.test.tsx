@@ -168,3 +168,83 @@ it('retains invalid page copy for correction', async () => {
   expect(input).toHaveValue(design.headline + '<');
   expect(screen.queryByText('Save and publish')).toBeNull();
 });
+
+const questionnaire = path + 'questionnaire/';
+const question = {
+  kind: 'short_text',
+  label: 'Role',
+  description: '',
+  required: false,
+  options: [],
+  max_length: 200,
+};
+const revision = 'a'.repeat(64);
+it('validates choice edits and resets incompatible fields on type changes', async () => {
+  const api = mockApi({
+    ...base,
+    ['GET ' + questionnaire]: { body: { revision, questions: [] } },
+    ['PUT ' + questionnaire]: { status: 409, body: { detail: 'Reload before editing.' } },
+  });
+  const { user } = renderRoute(route);
+  await user.click(await screen.findByText('Open questionnaire builder'));
+  await user.click(await screen.findByText('Add question'));
+  const save = screen.getByText('Save questionnaire');
+  expect(save).toBeDisabled();
+  await user.type(screen.getByLabelText('Label'), 'Role');
+  await user.selectOptions(screen.getByLabelText(/Question type/), 'multiple_choice');
+  expect(save).toBeDisabled();
+  for (const n of [1, 2])
+    await user.type(screen.getByRole('textbox', { name: 'Option ' + String(n) }), 'Same');
+  expect(save).toBeDisabled();
+  await user.click(screen.getByText('Add option'));
+  await user.click(screen.getByLabelText('Remove option 3'));
+  await user.selectOptions(screen.getByLabelText(/Question type/), 'boolean');
+  await user.click(screen.getByLabelText('Required'));
+  await user.click(save);
+  expect(await screen.findByText('Reload before editing.')).toBeVisible();
+  expect(api.callsTo('PUT', questionnaire)[0]).toMatchObject({
+    body: {
+      revision,
+      questions: [{ ...question, kind: 'boolean', max_length: null, required: true }],
+    },
+    headers: { 'X-CSRFToken': TEST_CSRF_TOKEN },
+  });
+});
+it('moves questions by keyboard and saves deletions in array order', async () => {
+  const doc = {
+    revision,
+    questions: [question, { ...question, label: 'Notes', kind: 'long_text' }],
+  };
+  mockApi({
+    ...base,
+    ['GET ' + questionnaire]: { body: doc },
+    ['PUT ' + questionnaire]: { body: { revision, questions: doc.questions.slice(1) } },
+  });
+  const { user } = renderRoute(route);
+  await user.click(await screen.findByText('Open questionnaire builder'));
+  (await screen.findAllByText('Move down'))[0]?.focus();
+  await user.keyboard('{Enter}');
+  expect(screen.getAllByLabelText('Label')[0]).toHaveValue('Notes');
+  const second = screen.getAllByText('Delete question')[1];
+  if (!second) throw new Error('Missing second question');
+  await user.click(second);
+  await user.click(screen.getByText('Save questionnaire'));
+  expect(await screen.findByText('Questionnaire saved.')).toBeVisible();
+});
+it('renders only disabled visitor fields for all five types', async () => {
+  const key = item.id;
+  const questions = ['short_text', 'long_text', 'single_choice', 'multiple_choice', 'boolean'].map(
+    (kind) => ({ ...question, kind, options: ['A', 'B'] }),
+  );
+  const api = mockApi({
+    ['GET /api/public/campaigns/orbit/' + key + '/']: { body: { ...design, questions } },
+  });
+  renderRoute('/p/orbit/' + key);
+  expect(await screen.findByText('Questionnaire preview')).toBeVisible();
+  expect(screen.getAllByRole('radio')).toHaveLength(4);
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  expect(screen.getAllByRole('textbox')).toHaveLength(2);
+  for (const role of ['radio', 'checkbox', 'textbox'])
+    for (const control of screen.getAllByRole(role)) expect(control).toBeDisabled();
+  expect(api.requests.every((r) => r.method === 'GET')).toBe(true);
+});

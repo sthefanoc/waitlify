@@ -1,6 +1,6 @@
 # Identity and proposed relationships
 
-User and Campaign are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
+User, Campaign and Question are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
 
 ```mermaid
 erDiagram
@@ -34,6 +34,17 @@ erDiagram
     date launch_date "nullable"
     datetime created_at
     datetime updated_at
+  }
+  QUESTION {
+    uuid id PK
+    uuid campaign_id FK
+    smallint position "unique within campaign"
+    string kind
+    string label
+    string description
+    boolean required
+    jsonb options
+    smallint max_length "nullable"
   }
   SESSION {
     string session_key PK
@@ -77,6 +88,10 @@ Password reset tokens are not stored. Django derives them from the user id, pass
 [Migration 0001](../../apps/api/modules/campaigns/migrations/0001_initial.py) adds a required foreign key to the configured user. Django cascades account deletion to campaigns. The owner, descending creation time and descending UUID form a composite index for the list. A unique index reserves each slug globally. Check constraints require a nonblank name, a canonical slug and a known status. The [write API](../api/campaigns.md) enforces transitions between statuses. Direct SQL does not enforce the transition graph.
 
 [Migration 0002](../../apps/api/modules/campaigns/migrations/0002_public_pages.py) embeds one page per campaign. PostgreSQL checks the palette, required copy and active status for non-null publication keys. The globally indexed slug narrows a public lookup to at most one row. The independent random key identifies the current publication. See [ADR 0004](../decisions/0004-public-pages.md).
+
+## Questions
+
+[Migration 0001](../../apps/api/modules/questionnaires/migrations/0001_initial.py) adds cascading questions. Positions range from 0 to 24 with deferred uniqueness per campaign. SQL checks the kind, text limits, incompatible options and nonempty label. The API enforces dense order, trimmed strings and unique choice labels. Revision hashes are derived on read. See [ADR 0005](../decisions/0005-questionnaires.md).
 
 ## Future constraints
 

@@ -1,6 +1,6 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Lead collection and payments remain future work.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Lead collection and payments remain future work.
 
 ## Local setup
 
@@ -88,6 +88,12 @@ To check isolation locally, use two independent browser profiles. Create a campa
 Apply campaign migration 0002 before starting the API. Existing campaigns stay private. On a campaign detail page, customize the brand, headline, supporting text, copy button, palette and alignment. Set an optional launch date under **Edit campaign** and enable its countdown to midnight UTC. **Save page** persists a private preview or updates a live page immediately. Choose **Activate**, then **Save and publish** and **Copy public URL**. Open the link in a signed-out window. The visitor button copies the link. No registration occurs.
 
 Unpublishing, pausing, archiving, changing the slug or deleting invalidates the old link on subsequent requests. Share the new URL after republishing or renaming the slug. See [publication rules](docs/decisions/0004-public-pages.md), [acceptance checks](docs/milestones/04-public-pages-and-customization.md) and the [draft article](blog/04-public-campaign-pages-and-customization.md).
+
+## Dynamic questionnaires
+
+After migrating, open a campaign and choose **Open questionnaire builder**. Add up to 25 questions, adjust required flags and text limits or choice options, then use Move up and Move down to order them. The builder previews your unsaved draft with the saved page theme. Save questionnaire commits the entire list and updates an existing publication immediately. Discard and reload replaces local edits with the server version. Leaving the page discards unsaved edits.
+
+The public preview has disabled controls. No answers are accepted. See the [API](docs/api/questionnaires.md), [decision](docs/decisions/0005-questionnaires.md), [acceptance checks](docs/milestones/05-dynamic-questionnaire-builder.md) and [draft article](blog/05-dynamic-questionnaire-builder.md).
 
 ## Checks
 

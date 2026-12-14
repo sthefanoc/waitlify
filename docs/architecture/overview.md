@@ -12,6 +12,10 @@ flowchart LR
   Visitor[Public React route] -->|GET without credentials| Vite
   Django -->|slug and publication key| Public[PublicPage]
   Public -->|active rows only| DB
+  Django -->|owner GET and PUT| Questions[modules.questionnaires]
+  Questions -->|lock campaign on save| DB
+  Public -->|publication checked again| Visible[PublicQuestion]
+  Visible --> DB
   Django --> Health
   Django -->|session and CSRF| Campaigns
   Campaigns -->|owner scoped ORM| DB
@@ -80,11 +84,13 @@ Reset links are built from the `DJANGO_FRONTEND_URL` setting, never from the req
 
 ## Ownership and future modules
 
-Campaigns uses DRF session authentication and the default authenticated permission. The protected React routes call the same HTTP client as account settings. The client obtains a fresh CSRF token before POST, PATCH and DELETE.
+Campaigns uses DRF session authentication and the default authenticated permission. The protected React routes call the same HTTP client as account settings. The client obtains a fresh CSRF token before POST, PUT, PATCH and DELETE.
 
 The [campaign module](../../apps/api/modules/campaigns/) filters by the signed-in account before search, counts, pagination and UUID lookup. Creation supplies the owner on the server. PATCH and DELETE hold a row lock through validation and persistence. Lifecycle rules live in the model module and the response includes available transitions. PostgreSQL enforces slug uniqueness across all owners. See [ADR 0003](../decisions/0003-campaign-ownership.md) for the privacy implications.
 
 The public route sits outside RootLayout. Its anonymous read uses a dedicated serializer and never-cache headers. The dashboard and visitor share a renderer. Only opted-in dates leave the server. See [ADR 0004](../decisions/0004-public-pages.md). UUIDs are identifiers. Permissions must be checked separately. Avoid collecting lead data until consent, retention and deletion rules exist.
+
+The [builder](../../apps/web/src/features/campaigns/Builder.tsx) keeps drafts in component state. One ordered replacement carries the previous revision. The [service](../../apps/api/modules/questionnaires/services.py) reconciles IDs under a campaign lock. Both previews render disabled controls with no answer endpoint. See [ADR 0005](../decisions/0005-questionnaires.md).
 
 Before production, throttle counters need a shared cache instead of per-process memory, email should move to an asynchronous worker, and `DJANGO_NUM_PROXIES` must match the deployed proxy chain.
 
