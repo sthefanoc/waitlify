@@ -9,6 +9,9 @@ flowchart LR
     Health[modules.health]
     Accounts[modules.accounts<br/>views, serializers, services, throttles]
   end
+  Visitor[Public React route] -->|GET without credentials| Vite
+  Django -->|slug and publication key| Public[PublicPage]
+  Public -->|active rows only| DB
   Django --> Health
   Django -->|session and CSRF| Campaigns
   Campaigns -->|owner scoped ORM| DB
@@ -81,7 +84,7 @@ Campaigns uses DRF session authentication and the default authenticated permissi
 
 The [campaign module](../../apps/api/modules/campaigns/) filters by the signed-in account before search, counts, pagination and UUID lookup. Creation supplies the owner on the server. PATCH and DELETE hold a row lock through validation and persistence. Lifecycle rules live in the model module and the response includes available transitions. PostgreSQL enforces slug uniqueness across all owners. See [ADR 0003](../decisions/0003-campaign-ownership.md) for the privacy implications.
 
-Public endpoints will expose explicitly published fields only. UUIDs are identifiers. Permissions must be checked separately. Avoid collecting lead data until consent, retention and deletion rules exist.
+The public route sits outside RootLayout. Its anonymous read uses a dedicated serializer and never-cache headers. The dashboard and visitor share a renderer. Only opted-in dates leave the server. See [ADR 0004](../decisions/0004-public-pages.md). UUIDs are identifiers. Permissions must be checked separately. Avoid collecting lead data until consent, retention and deletion rules exist.
 
 Before production, throttle counters need a shared cache instead of per-process memory, email should move to an asynchronous worker, and `DJANGO_NUM_PROXIES` must match the deployed proxy chain.
 

@@ -23,6 +23,14 @@ erDiagram
     string slug UK
     text description
     string status
+    string brand
+    string headline
+    text supporting_text
+    string cta
+    string theme
+    boolean centered
+    boolean show_countdown
+    uuid public_key "nullable, active pages only"
     date launch_date "nullable"
     datetime created_at
     datetime updated_at
@@ -67,6 +75,8 @@ Password reset tokens are not stored. Django derives them from the user id, pass
 ## Campaign ownership
 
 [Migration 0001](../../apps/api/modules/campaigns/migrations/0001_initial.py) adds a required foreign key to the configured user. Django cascades account deletion to campaigns. The owner, descending creation time and descending UUID form a composite index for the list. A unique index reserves each slug globally. Check constraints require a nonblank name, a canonical slug and a known status. The [write API](../api/campaigns.md) enforces transitions between statuses. Direct SQL does not enforce the transition graph.
+
+[Migration 0002](../../apps/api/modules/campaigns/migrations/0002_public_pages.py) embeds one page per campaign. PostgreSQL checks the palette, required copy and active status for non-null publication keys. The globally indexed slug narrows a public lookup to at most one row. The independent random key identifies the current publication. See [ADR 0004](../decisions/0004-public-pages.md).
 
 ## Future constraints
 
