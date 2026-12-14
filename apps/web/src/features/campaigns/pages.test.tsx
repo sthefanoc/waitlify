@@ -9,7 +9,18 @@ import {
 } from '../../test/fake-api';
 import { renderRoute } from '../../test/render';
 
+const design = {
+  brand: 'Studio',
+  headline: 'Launch soon',
+  supporting_text: 'Hello',
+  cta: 'Share this page',
+  theme: 'forest',
+  centered: true,
+  show_countdown: false,
+};
 const item = {
+  ...design,
+  public_path: null,
   id: '4ca7852c-f188-402a-93b6-2329d62e9677',
   name: 'Orbit',
   slug: 'orbit',
@@ -93,4 +104,67 @@ it('shows a generic 404 without edit controls', async () => {
   renderRoute(route);
   expect(await screen.findByRole('alert')).toHaveTextContent('not found');
   expect(screen.queryByText('Edit campaign')).toBeNull();
+});
+
+const shared = '/p/orbit/' + item.id;
+const publicRequest = 'GET /api/public/campaigns/orbit/' + item.id + '/';
+it('loads public copy without session requests or HTML interpretation', async () => {
+  const api = mockApi({
+    [publicRequest]: { body: { ...design, launch_date: null, supporting_text: '<img src=x>' } },
+  });
+  const { user } = renderRoute(shared);
+  expect(await screen.findByRole('heading', { name: design.headline })).toBeVisible();
+  expect(screen.getByText('<img src=x>')).toBeVisible();
+  expect(screen.queryByRole('timer')).toBeNull();
+  expect(api.requests.map((r) => r.url)).toEqual([publicRequest.slice(4)]);
+  expect(api.requests[0]?.init?.credentials).toBe('omit');
+  await user.click(screen.getByText(design.cta));
+  expect(await screen.findByText('Link copied.')).toBeVisible();
+});
+it.each([
+  [404, 'Page unavailable'],
+  [503, 'Could not load this page. Please try again.'],
+] as const)('handles public error %s', async (status, name) => {
+  mockApi({ [publicRequest]: { status } });
+  renderRoute(shared);
+  expect(await screen.findByRole('heading', { name })).toBeVisible();
+});
+it.each(['2000-01-01', '2099-01-01'])('renders a UTC timer for %s', async (date) => {
+  mockApi({ [publicRequest]: { body: { ...design, show_countdown: true, launch_date: date } } });
+  renderRoute(shared);
+  expect(await screen.findByRole('timer')).toHaveTextContent(
+    date.startsWith('2000') ? /date reached/ : /d .*h .*m .*s/,
+  );
+  expect(screen.getByText(/00:00 UTC/)).toBeVisible();
+});
+it('previews edits and publishes only design fields with CSRF', async () => {
+  const active = { ...item, status: 'active', transitions: ['paused'] };
+  const api = mockApi({
+    ...base,
+    ['GET ' + path]: { body: active },
+    ['PATCH ' + path]: { body: { ...active, public_path: shared, headline: 'New' } },
+  });
+  const { user } = renderRoute(route);
+  const input = await screen.findByLabelText('Headline');
+  await user.clear(input);
+  await user.type(input, 'New');
+  expect(screen.getByRole('heading', { name: 'New' })).toBeVisible();
+  await user.click(screen.getByText('Save and publish'));
+  expect(await screen.findByText('Copy public URL')).toBeVisible();
+  expect(api.callsTo('PATCH', path)[0]).toMatchObject({
+    body: { ...design, headline: 'New', publish: true },
+    headers: { 'X-CSRFToken': TEST_CSRF_TOKEN },
+  });
+  await user.click(screen.getByText('Unpublish'));
+  expect(api.callsTo('PATCH', path)[1]?.body).toEqual({ publish: false });
+});
+it('retains invalid page copy for correction', async () => {
+  mockApi({ ...base, ['PATCH ' + path]: { status: 400, body: { headline: ['Plain text only'] } } });
+  const { user } = renderRoute(route);
+  const input = await screen.findByLabelText('Headline');
+  await user.type(input, '<');
+  await user.click(screen.getByText('Save page'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Plain text only');
+  expect(input).toHaveValue(design.headline + '<');
+  expect(screen.queryByText('Save and publish')).toBeNull();
 });

@@ -1,3 +1,4 @@
+import { PageEditor } from './PageEditor';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Button } from '../../components/ui/Button';
@@ -11,6 +12,7 @@ import {
   retrieve,
   statuses,
   update,
+  type Design,
   type Campaign,
   type Results,
   type Status,
@@ -234,7 +236,8 @@ export function CampaignForm({ item }: { item?: Campaign }) {
         />
       </label>
       <p id="slug-help" className="text-slate-600 font-normal">
-        Choose a unique slug. Spaces become hyphens and letters are lowercased.
+        Changing a published slug replaces its public link. Choose a unique slug. Spaces become
+        hyphens and letters are lowercased.
       </p>
       <label className="block">
         Description (optional)
@@ -292,16 +295,21 @@ function RecordPage({ id, edit }: { id: string; edit: boolean }) {
       controller.abort();
     };
   }, [id]);
-  async function change(status?: Status) {
+  async function change(status?: Status, design?: Partial<Design> & { publish?: boolean }) {
     if (
+      !design &&
       !status &&
       !window.confirm('Permanently delete “' + (item?.name ?? '') + '”? This cannot be undone.')
     )
-      return;
+      return undefined;
     setBusy(true);
     setError('');
     try {
-      if (status) setItem(await update(id, { status }));
+      if (design) {
+        const saved = await update(id, design);
+        setItem(saved);
+        return saved;
+      } else if (status) setItem(await update(id, { status }));
       else {
         await remove(id);
         await navigate('/campaigns', { replace: true });
@@ -311,6 +319,7 @@ function RecordPage({ id, edit }: { id: string; edit: boolean }) {
     } finally {
       setBusy(false);
     }
+    return undefined;
   }
   if (item && edit) return <CampaignForm item={item} />;
   return (
@@ -367,6 +376,14 @@ function RecordPage({ id, edit }: { id: string; edit: boolean }) {
           </div>
           {busy && <p role="status">Updating campaign…</p>}
         </div>
+      )}
+      {item && (
+        <PageEditor
+          item={item}
+          busy={busy}
+          save={(design) => change(undefined, design)}
+          error={error}
+        />
       )}
     </section>
   );

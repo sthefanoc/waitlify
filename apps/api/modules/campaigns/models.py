@@ -20,6 +20,12 @@ TRANSITIONS = {
 SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
 
+class Theme(models.TextChoices):
+    INDIGO = "indigo"
+    FOREST = "forest"
+    SUNSET = "sunset"
+
+
 class CampaignQuerySet(models.QuerySet):
     def for_owner(self, user):
         return self.filter(owner=user) if user.is_authenticated else self.none()
@@ -35,6 +41,16 @@ class Campaign(models.Model):
     description = models.TextField(blank=True, max_length=3000)
     status = models.CharField(max_length=12, choices=Status, default=Status.DRAFT)
     launch_date = models.DateField(null=True, blank=True)
+    brand = models.CharField(max_length=60, default="Coming soon")
+    headline = models.CharField(max_length=140, default="Something new is on the way")
+    supporting_text = models.TextField(blank=True, max_length=1000)
+    cta = models.CharField(
+        max_length=40, default="Share this page", help_text="Label for the copy link button."
+    )
+    theme = models.CharField(max_length=12, choices=Theme, default=Theme.INDIGO)
+    centered = models.BooleanField(default=True)
+    show_countdown = models.BooleanField(default=False)
+    public_key = models.UUIDField(null=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -48,6 +64,17 @@ class Campaign(models.Model):
         indexes = (models.Index(fields=["owner", "-created_at", "-id"]),)
         constraints = (
             models.CheckConstraint(
+                condition=models.Q(public_key__isnull=True) | models.Q(status=Status.ACTIVE),
+                name="only_active_public",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(theme__in=Theme.values), name="known_page_theme"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(brand__regex=r"\S", headline__regex=r"\S", cta__regex=r"\S"),
+                name="page_copy_present",
+            ),
+            models.CheckConstraint(
                 condition=models.Q(slug__regex=SLUG_PATTERN), name="campaign_slug_format"
             ),
             models.CheckConstraint(
@@ -60,3 +87,16 @@ class Campaign(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def public_path(self) -> str | None:
+        return f"/p/{self.slug}/{self.public_key}" if self.public_key else None
+
+    def publication_key(self, changes, publish):
+        if changes.get("status", self.status) != Status.ACTIVE or publish is False:
+            return None
+        if (publish and not self.public_key) or (
+            self.public_key and changes.get("slug", self.slug) != self.slug
+        ):
+            return uuid.uuid4()
+        return self.public_key

@@ -2,7 +2,14 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from modules.campaigns.views import PublicPage
+
 urlpatterns = [
+    path(
+        "api/public/campaigns/<slug:slug>/<uuid:public_key>/",
+        PublicPage.as_view(),
+        name="public-page",
+    ),
     path("admin/", admin.site.urls),
     path("api/", include("modules.health.urls")),
     path("api/auth/", include("modules.accounts.urls")),
