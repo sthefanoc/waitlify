@@ -5,12 +5,15 @@ flowchart LR
   Browser[React browser client] -->|same origin /api/ with session and CSRF cookies| Vite[Vite dev proxy]
   Vite -->|HTTP loopback 8001| Django[Django REST Framework]
   subgraph Django modules
+    Campaigns[modules.campaigns]
     Health[modules.health]
     Accounts[modules.accounts<br/>views, serializers, services, throttles]
   end
   Django --> Health
+  Django -->|session and CSRF| Campaigns
+  Campaigns -->|owner scoped ORM| DB
   Django --> Accounts
-  Accounts -->|ORM via psycopg| DB[(PostgreSQL 17<br/>users and sessions)]
+  Accounts -->|ORM via psycopg| DB[(PostgreSQL 17<br/>users, sessions and campaigns)]
   Accounts -->|per-process memory cache| Throttle[(Throttle counters)]
   Accounts -->|send_mail| Mail[Email backend<br/>files in apps/api/var/emails locally]
   Django -->|OpenAPI| Schema[API consumers]
@@ -74,7 +77,11 @@ Reset links are built from the `DJANGO_FRONTEND_URL` setting, never from the req
 
 ## Ownership and future modules
 
-Future campaign operations must filter by authorized owner before object lookup and derive ownership on writes. Public endpoints will expose explicitly published fields only. UUIDs are identifiers. Permissions must be checked separately. Avoid collecting lead data until consent, retention and deletion rules exist.
+Campaigns uses DRF session authentication and the default authenticated permission. The protected React routes call the same HTTP client as account settings. The client obtains a fresh CSRF token before POST, PATCH and DELETE.
+
+The [campaign module](../../apps/api/modules/campaigns/) filters by the signed-in account before search, counts, pagination and UUID lookup. Creation supplies the owner on the server. PATCH and DELETE hold a row lock through validation and persistence. Lifecycle rules live in the model module and the response includes available transitions. PostgreSQL enforces slug uniqueness across all owners. See [ADR 0003](../decisions/0003-campaign-ownership.md) for the privacy implications.
+
+Public endpoints will expose explicitly published fields only. UUIDs are identifiers. Permissions must be checked separately. Avoid collecting lead data until consent, retention and deletion rules exist.
 
 Before production, throttle counters need a shared cache instead of per-process memory, email should move to an asynchronous worker, and `DJANGO_NUM_PROXIES` must match the deployed proxy chain.
 

@@ -12,7 +12,7 @@
 
 export const CSRF_ENDPOINT = '/api/auth/csrf/';
 
-export type HttpMethod = 'GET' | 'POST' | 'PATCH';
+export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 export type FieldErrors = Readonly<Partial<Record<string, readonly string[]>>>;
 

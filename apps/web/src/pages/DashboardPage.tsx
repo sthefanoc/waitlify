@@ -14,9 +14,7 @@ export function DashboardPage() {
         <h1 id="dashboard-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
           Welcome, {greetingName(user)}
         </h1>
-        <p className="mt-2 text-slate-600">
-          This is your Waitlify workspace. Campaigns will appear here once they are available.
-        </p>
+        <p className="mt-2 text-slate-600">Manage your campaigns and account settings.</p>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -25,10 +23,17 @@ export function DashboardPage() {
           className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center lg:col-span-2"
         >
           <h2 id="campaigns-heading" className="font-semibold">
-            No campaigns yet
+            Your campaigns
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
-            Campaign creation is planned for an upcoming milestone. Your account is ready for it.
+            <Link className={textLink} to="/campaigns">
+              View campaigns
+            </Link>{' '}
+            or{' '}
+            <Link className={textLink} to="/campaigns/new">
+              create a campaign
+            </Link>
+            .
           </p>
         </section>
 

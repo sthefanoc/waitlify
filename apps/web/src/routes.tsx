@@ -1,3 +1,4 @@
+import { CampaignList, CampaignPage, CampaignForm } from './features/campaigns/pages';
 import type { RouteObject } from 'react-router';
 import { GuestOnly, RequireAuth } from './auth/guards';
 import { AppShell } from './layouts/AppShell';
@@ -37,6 +38,10 @@ export const routes: RouteObject[] = [
             element: <AppShell />,
             children: [
               { path: 'dashboard', element: <DashboardPage /> },
+              { path: 'campaigns', element: <CampaignList /> },
+              { path: 'campaigns/new', element: <CampaignForm /> },
+              { path: 'campaigns/:id', element: <CampaignPage /> },
+              { path: 'campaigns/:id/edit', element: <CampaignPage edit /> },
               { path: 'settings', element: <SettingsPage /> },
             ],
           },

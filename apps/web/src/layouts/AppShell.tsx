@@ -13,6 +13,7 @@ interface NavItem {
 
 const navItems: readonly NavItem[] = [
   { to: '/dashboard', label: 'Dashboard' },
+  { to: '/campaigns', label: 'Campaigns' },
   { to: '/settings', label: 'Settings' },
 ];
 
