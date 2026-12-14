@@ -192,3 +192,23 @@ export function errorMessage(error: unknown): string {
   }
   return GENERIC_ERROR_MESSAGE;
 }
+
+export async function downloadCsv(path: string, filters: unknown, signal: AbortSignal) {
+  const response = await send(path, {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': await fetchCsrfToken(signal) },
+    body: JSON.stringify(filters),
+  });
+  if (!response.ok || !response.headers.get('Content-Type')?.startsWith('text/csv'))
+    throw new Error('Export failed');
+  const blob = await response.blob();
+  signal.throwIfAborted();
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'leads.csv';
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(link.href);
+  }, 30000);
+}

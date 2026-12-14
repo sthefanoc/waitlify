@@ -1,3 +1,4 @@
+import { Leads } from './Leads';
 import { Builder } from './Builder';
 import { PageEditor } from './PageEditor';
 import { useEffect, useState } from 'react';
@@ -394,6 +395,7 @@ function RecordPage({ id, edit }: { id: string; edit: boolean }) {
       {item && (
         <>
           {' '}
+          <Leads key={'leads-' + item.id} id={item.id} />
           <Builder key={item.id} item={item} />
           <PageEditor
             item={item}

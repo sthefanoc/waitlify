@@ -16,7 +16,10 @@ class Lead(models.Model):
     consent_version = models.PositiveSmallIntegerField(default=1)
 
     class Meta:
-        indexes = (models.Index(fields=["consented_at"]),)
+        indexes = (
+            models.Index(fields=["consented_at"]),
+            models.Index(fields=["campaign", "consented_at", "id"], name="lead_campaign_time"),
+        )
         constraints = (
             models.UniqueConstraint(fields=["campaign", "email"], name="campaign_email"),
             models.CheckConstraint(
