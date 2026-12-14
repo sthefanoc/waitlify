@@ -12,6 +12,9 @@ flowchart LR
   Visitor[Public React route] -->|GET without credentials| Vite
   Django -->|slug and publication key| Public[PublicPage]
   Public -->|active rows only| DB
+  Django -->|session owner| Reports[modules.leads.dashboard]
+  Reports -->|authorized campaign| Read[modules.leads.reporting]
+  Read -->|filtered rows and grouped snapshots| DB
   Django -->|owner GET and PUT| Questions[modules.questionnaires]
   Questions -->|lock campaign on save| DB
   Public -->|publication checked again| Visible[PublicQuestion]
@@ -118,3 +121,9 @@ sequenceDiagram
 ```
 
 This is the successful path. A changed document or exhausted capacity ends the request before insertion. The session-free endpoint has no read operation. Owner changes still require session authentication and CSRF. See [failure responses](../api/registrations.md).
+
+## Owner reporting
+
+The campaign panel requests analytics and the first page independently on expansion. A page contains identity and time only. Opening a row requests history. Closing the panel unmounts the views and cancels outstanding reads. The CSV action posts applied filters with CSRF and downloads a private attachment. Use synchronous WSGI for streaming and disable proxy buffering on this path. No background jobs, additional data stores or tracking calls are involved.
+
+See [ADR 0007](../decisions/0007-lead-reporting.md) and the [owner endpoints](../api/leads.md).

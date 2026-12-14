@@ -1,6 +1,6 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Payments remain future work.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Milestone 07 adds owner lead reporting. Payments remain future work.
 
 ## Local setup
 
@@ -100,6 +100,14 @@ Owner previews have disabled controls. See the [API](docs/api/questionnaires.md)
 Apply all migrations before deploying both clients. **Existing active published links now accept registrations**, even without questions. Unpublish first if necessary. Review the copy, remove sensitive questions and provide an organizer contact in the supporting text. Set a positive capacity under Edit campaign or leave it blank for unlimited places. Open the published URL anonymously, answer required questions, consent and select Join waitlist. The acknowledgement deliberately says nothing about prior submissions.
 
 Schedule `python apps/api/manage.py purge_leads` daily in each deployment. It permanently deletes records aged 180 days and their answers. No scheduler is installed. See the [registration contract and removal procedure](docs/api/registrations.md), [decision](docs/decisions/0006-registration.md), [checks](docs/milestones/06-lead-registration-and-data-protection.md) and [draft article](blog/06-lead-registration-and-data-protection.md).
+
+## Lead dashboard
+
+Run migrations and restart the API after upgrading. Open a campaign and expand **Leads and analytics**. Choose a saved question and selection or search by name, email and inclusive UTC dates. Apply filters before exporting. Select a name for the original answers. Reopen the panel to refresh campaign totals.
+
+CSV files contain personal data. Restrict access, use them only for the agreed waitlist purpose and remove copies when registrations expire or are removed. The database purge cannot recall downloads.
+
+See the [API](docs/api/leads.md), [decision](docs/decisions/0007-lead-reporting.md), [acceptance checks](docs/milestones/07-lead-dashboard-export-and-analytics.md) and [article](blog/07-lead-dashboard-export-and-analytics.md).
 
 ## Checks
 
