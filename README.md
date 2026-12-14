@@ -1,13 +1,13 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provides a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Registration, campaigns and payments are future milestones.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Campaigns and payments are future milestones.
 
 ## Local setup
 
-Use Python 3.12, Node 24 with npm, Git and Docker with Compose v2 or newer. Run from a fresh checkout. After the foundation PR merges, replace `feat/project-foundation` with `staging`.
+Use Python 3.12, Node 24 with npm, Git and Docker with Compose v2 or newer. Run from a fresh checkout of `staging`, the base branch for all work.
 
 ```sh
-git clone -b feat/project-foundation https://github.com/sthefanoc/waitlify.git
+git clone -b staging https://github.com/sthefanoc/waitlify.git
 cd waitlify
 cp .env.example .env
 docker compose up -d --wait
@@ -26,7 +26,9 @@ npm ci
 npm run dev
 ```
 
-Open [Waitlify](http://127.0.0.1:5173). Check the same route through both servers.
+Open [Waitlify](http://127.0.0.1:5173). Use `127.0.0.1`, not `localhost`, in the browser. Session and CSRF cookies are scoped to the host name, and password reset links point at `DJANGO_FRONTEND_URL`, which defaults to `http://127.0.0.1:5173`.
+
+Check the same route through both servers.
 
 ```sh
 curl -fsS http://127.0.0.1:8001/api/health/
@@ -36,6 +38,44 @@ curl -fsS http://127.0.0.1:5173/api/health/
 Both should return HTTP 200 with `{"status":"ok"}`. This is a liveness check. Verify database access independently with `docker compose exec db psql -U waitlify -c 'select current_database()'`.
 
 Use only disposable local data. The example key and password are public development defaults. Keep the password in DATABASE_URL consistent with POSTGRES_PASSWORD. PostgreSQL initializes credentials on first volume creation. Stop servers with Ctrl+C and run `docker compose down` to retain the volume. The database binds to loopback port 55432.
+
+### Upgrading an existing checkout
+
+Milestone 02 replaces `username` with a canonical email address. Migration `0002_canonicalize_user_emails` lowercases and trims every stored email, falling back to `username` when `email` is blank. It aborts without changing data when a row has no usable address or when two rows collapse to the same address, and lists only user UUIDs in the error. Resolve those rows in the admin or shell, then run `python apps/api/manage.py migrate` again. Recreating the disposable local volume with `docker compose down -v` is the simpler option when local data does not matter.
+
+## Accounts and authentication
+
+Create an administrator with `python apps/api/manage.py createsuperuser`. It prompts for an email address and password; there is no username.
+
+The React client provides these routes.
+
+| Route | Access | Purpose |
+| --- | --- | --- |
+| `/register` | Anonymous | Create an account. The server always answers with the same acknowledgement. |
+| `/login` | Anonymous | Start a session. Honours a safe in-app return path. |
+| `/forgot-password` | Anonymous | Request a password reset email. |
+| `/reset-password/:uid/:token` | Anonymous | Choose a new password from an emailed link. |
+| `/dashboard` | Signed in | Default destination after sign-in. |
+| `/settings` | Signed in | Edit first and last name, change password. |
+
+Local development writes outgoing email to files instead of sending it. Open the newest file in `apps/api/var/emails/` to read welcome messages and password reset links. The directory is ignored by Git.
+
+Registration does not sign the caller in, and there is no email verification step yet. Sign in after registering.
+
+These optional environment variables affect authentication. Defaults suit local development.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DJANGO_FRONTEND_URL` | `http://127.0.0.1:5173` | Trusted origin used to build links in emails. Never derived from the request `Host`. |
+| `DJANGO_PASSWORD_RESET_TIMEOUT` | `3600` | Reset link lifetime in seconds. |
+| `DJANGO_EMAIL_BACKEND` | file-based backend | Django email backend. |
+| `DJANGO_EMAIL_FILE_PATH` | `apps/api/var/emails` | Output directory for the file-based backend. |
+| `DJANGO_DEFAULT_FROM_EMAIL` | `Waitlify <no-reply@localhost>` | Sender address. |
+| `DJANGO_SECURE_COOKIES` | opposite of `DJANGO_DEBUG` | Marks session and CSRF cookies `Secure`. Must be false for plain HTTP local use. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Extra origins allowed for unsafe requests. Not needed when the browser uses the Vite proxy. |
+| `DJANGO_NUM_PROXIES` | `0` | Number of trusted reverse proxies in front of Django. Controls which client IP throttles use. |
+
+Endpoints, throttle rates and security behavior are documented in the [authentication API reference](docs/api/authentication.md). Registration is limited to five attempts per hour per IP address, so repeated local testing may return HTTP 429. Throttle counters live in the per-process memory cache and reset when the Django server restarts.
 
 ## Checks
 
@@ -61,17 +101,20 @@ From the root with the virtual environment active and PostgreSQL running, use
 )
 ```
 
-pytest-django creates a separate test database. Use a local role allowed to create databases. Format Python with `ruff format apps/api` and frontend sources with `cd apps/web && npx prettier --write src`.
+pytest-django creates a separate test database. Use a local role allowed to create databases. Constraint, transaction and concurrency tests require PostgreSQL. Format Python with `ruff format apps/api` and frontend sources with `cd apps/web && npx prettier --write src`.
 
 ## Project guide
 
 - [Architecture and stack](docs/architecture/overview.md)
-- [Milestone checklist](docs/milestones/01-foundation.md)
-- [Engineering article](blog/01-building-a-django-react-monorepo.md)
+- [Data model](docs/architecture/data-model.md)
+- [Authentication API reference](docs/api/authentication.md)
+- Decisions: [0001 foundation](docs/decisions/0001-foundation.md), [0002 session authentication](docs/decisions/0002-session-authentication.md)
+- Milestone checklists: [01 foundation](docs/milestones/01-foundation.md), [02 authentication](docs/milestones/02-authentication.md)
+- Engineering articles: [01 monorepo](blog/01-building-a-django-react-monorepo.md), [02 session authentication](blog/02-django-react-session-authentication.md)
 - [Contribution workflow](AGENTS.md)
 
 ## License pending
 
 MIT is recommended for straightforward reuse with attribution. The owner has yet to approve a license. Public visibility alone does not grant an open-source license.
 
-Browse [Swagger UI](http://127.0.0.1:8001/api/docs/) or download the [OpenAPI schema](http://127.0.0.1:8001/api/schema/). Django reads the root environment file with django-environ. The template enables local debug mode. Keep debug disabled and supply independent credentials outside local development. React uses strict TypeScript and Tailwind via Vite. Django defaults to authenticated session access. Health and documentation are public.
+Browse [Swagger UI](http://127.0.0.1:8001/api/docs/) or download the [OpenAPI schema](http://127.0.0.1:8001/api/schema/). Django reads the root environment file with django-environ. The template enables local debug mode. Keep debug disabled and supply independent credentials outside local development. React uses strict TypeScript and Tailwind via Vite. Django defaults to authenticated session access. Health, documentation and the public authentication endpoints are explicit exceptions.
