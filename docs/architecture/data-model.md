@@ -1,6 +1,6 @@
 # Identity and proposed relationships
 
-User, Campaign and Question are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
+User, Campaign, Question, Lead and Answer are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
 
 ```mermaid
 erDiagram
@@ -30,6 +30,7 @@ erDiagram
     string theme
     boolean centered
     boolean show_countdown
+    int capacity "nullable positive"
     uuid public_key "nullable, active pages only"
     date launch_date "nullable"
     datetime created_at
@@ -46,6 +47,21 @@ erDiagram
     jsonb options
     smallint max_length "nullable"
   }
+  LEAD {
+    uuid id PK
+    uuid campaign_id FK
+    string name
+    string email "unique within campaign"
+    datetime consented_at
+    smallint consent_version
+  }
+  ANSWER {
+    uuid id PK
+    uuid lead_id FK
+    uuid question_id "historical identifier"
+    jsonb definition
+    jsonb value
+  }
   SESSION {
     string session_key PK
     text session_data "user id and password hash fingerprint"
@@ -57,7 +73,6 @@ erDiagram
   CAMPAIGN ||--o{ QUESTION : defines
   CAMPAIGN ||--o{ LEAD : collects
   LEAD ||--o{ ANSWER : gives
-  QUESTION ||--o{ ANSWER : receives
   LEAD ||--o{ PAYMENT : attempts
 ```
 
@@ -93,6 +108,10 @@ Password reset tokens are not stored. Django derives them from the user id, pass
 
 [Migration 0001](../../apps/api/modules/questionnaires/migrations/0001_initial.py) adds cascading questions. Positions range from 0 to 24 with deferred uniqueness per campaign. SQL checks the kind, text limits, incompatible options and nonempty label. The API enforces dense order, trimmed strings and unique choice labels. Revision hashes are derived on read. See [ADR 0005](../decisions/0005-questionnaires.md).
 
+## Registration
+
+Campaign migration 0003 adds capacity. Leads migration 0001 indexes consent time for expiry and enforces canonical email, unique campaign/email and unique lead/question pairs. Answer ownership follows its lead. The service copies definitions from that campaign under lock. PostgreSQL checks snapshot identity against the historical UUID. There is no live question foreign key. Deleting a question leaves history intact, while Django cascades lead deletion to its answers. See [ADR 0006](../decisions/0006-registration.md).
+
 ## Future constraints
 
-Future constraints include unique active normalized email per campaign and matching campaigns on both sides of each answer. Serialize capacity decisions in a transaction. Keep payment attempts with currency and integer minor units separate from signup state. Confirm payment via verified, deduplicated provider events and reconcile out-of-order delivery. Creator subscriptions belong to a separate billing flow. Revisit owner relationships before adding workspace membership. Every relationship to User must use `settings.AUTH_USER_MODEL`.
+ Keep payment attempts with currency and integer minor units separate from signup state. Confirm payment via verified, deduplicated provider events and reconcile out-of-order delivery. Creator subscriptions belong to a separate billing flow. Revisit owner relationships before adding workspace membership. Every relationship to User must use `settings.AUTH_USER_MODEL`.
