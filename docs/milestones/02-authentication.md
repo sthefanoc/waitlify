@@ -46,7 +46,7 @@ Email-identified accounts with Django session authentication for the React clien
 - [x] `python manage.py spectacular --validate --fail-on-warn`.
 - [x] 151 pytest tests passed on PostgreSQL.
 - [x] Clean `npm ci`, Prettier, ESLint, strict TypeScript, 119 Vitest tests and production build.
-- [ ] Hosted CI jobs on the milestone PR.
+- [x] [Hosted API and web jobs](https://github.com/sthefanoc/waitlify/actions/runs/49358760253) passed.
 - [ ] Manual browser checks of every route, keyboard navigation and screen reader announcements.
 
 ## Documentation
