@@ -14,3 +14,5 @@ coverage/
 .DS_Store
 *.log
 staticfiles/
+# Local development email output (DJANGO_EMAIL_FILE_PATH default)
+apps/api/var/emails/

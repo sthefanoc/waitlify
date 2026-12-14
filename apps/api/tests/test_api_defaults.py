@@ -24,7 +24,7 @@ def test_views_require_authentication_by_default() -> None:
 
 @pytest.mark.django_db
 def test_authenticated_users_pass_default_policy() -> None:
-    user = User.objects.create_user(username="policy-user")
+    user = User.objects.create_user(email="policy-user@example.com")
     request = APIRequestFactory().get("/protected/")
     force_authenticate(request, user=user)
 

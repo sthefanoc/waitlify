@@ -1,13 +1,27 @@
 # Identity and proposed relationships
 
-Only User exists in application code today. Django supplies group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
+Only User exists in application code today. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
 
 ```mermaid
 erDiagram
   USER {
     uuid id PK
-    string username UK
+    string email UK "canonical: trimmed, lowercase, non-blank"
+    string password "salted hash"
+    string first_name
+    string last_name
+    boolean is_active
+    boolean is_staff
+    boolean is_superuser
+    datetime last_login
+    datetime date_joined
   }
+  SESSION {
+    string session_key PK
+    text session_data "user id and password hash fingerprint"
+    datetime expire_date
+  }
+  USER ||--o{ SESSION : "authenticates (no foreign key)"
   USER ||--o{ CAMPAIGN : owns
   USER ||--o{ SUBSCRIPTION : holds
   CAMPAIGN ||--o{ QUESTION : defines
@@ -17,4 +31,28 @@ erDiagram
   LEAD ||--o{ PAYMENT : attempts
 ```
 
-Future constraints include unique active normalized email per campaign and matching campaigns on both sides of each answer. Serialize capacity decisions in a transaction. Keep payment attempts with currency and integer minor units separate from signup state. Confirm payment via verified, deduplicated provider events and reconcile out-of-order delivery. Creator subscriptions belong to a separate billing flow. Revisit owner relationships before adding workspace membership.
+## User identity
+
+Milestone 02 removed `username`. The email address is the login identifier (`USERNAME_FIELD = "email"`). The primary key remains a non-sequential UUID.
+
+Canonical form means the whole address is trimmed and lowercased by `canonicalize_email` in [managers.py](../../apps/api/modules/accounts/managers.py). `User.save()` and `UserManager.get_by_natural_key()` apply it, so login is case-insensitive while storage stays canonical. The database enforces the rule independently.
+
+| Constraint | Rule | Status |
+| --- | --- | --- |
+| `email` unique | One account per canonical address | In migration 0003 |
+| `accounts_user_email_not_blank` | `email <> ''` | In migration 0003 |
+| `accounts_user_email_lowercase` | `email = LOWER(TRIM(email))` | In migration 0003 |
+
+SQL `TRIM` strips spaces only, while `canonicalize_email` strips all surrounding whitespace, so the application rule is the stricter of the two. Rows written through `User.save()` always satisfy the constraint.
+
+The migration path runs in two steps. `0002_canonicalize_user_emails` makes `username` nullable and canonicalizes every row, falling back to `username` when `email` is blank. It aborts before writing if any row lacks a valid address or two rows collide, and reports user UUIDs only. `0003_email_identity` drops `username`, makes `email` unique and adds the check constraints. Both migrations are reversible while every email fits in 150 characters.
+
+## Sessions
+
+`django_session` rows hold an encoded dictionary with the user id, the authentication backend and a fingerprint of the password hash. There is no foreign key. Changing a password changes the fingerprint, so every session created with the old password stops authenticating. A password change keeps the caller's own session by refreshing its fingerprint; a password reset keeps none. Expired rows remain until `python manage.py clearsessions` runs, which needs scheduling before production.
+
+Password reset tokens are not stored. Django derives them from the user id, password hash, last login and a timestamp, so they expire after `PASSWORD_RESET_TIMEOUT` and stop validating once the password changes.
+
+## Future constraints
+
+Future constraints include unique active normalized email per campaign and matching campaigns on both sides of each answer. Serialize capacity decisions in a transaction. Keep payment attempts with currency and integer minor units separate from signup state. Confirm payment via verified, deduplicated provider events and reconcile out-of-order delivery. Creator subscriptions belong to a separate billing flow. Revisit owner relationships before adding workspace membership. Every relationship to User must use `settings.AUTH_USER_MODEL`.

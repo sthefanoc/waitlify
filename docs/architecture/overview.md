@@ -2,14 +2,80 @@
 
 ```mermaid
 flowchart LR
-  Browser[React browser client] -->|same origin /api/| Vite[Vite dev proxy]
+  Browser[React browser client] -->|same origin /api/ with session and CSRF cookies| Vite[Vite dev proxy]
   Vite -->|HTTP loopback 8001| Django[Django REST Framework]
-  Django -->|ORM via psycopg| DB[(PostgreSQL 17)]
+  subgraph Django modules
+    Health[modules.health]
+    Accounts[modules.accounts<br/>views, serializers, services, throttles]
+  end
+  Django --> Health
+  Django --> Accounts
+  Accounts -->|ORM via psycopg| DB[(PostgreSQL 17<br/>users and sessions)]
+  Accounts -->|per-process memory cache| Throttle[(Throttle counters)]
+  Accounts -->|send_mail| Mail[Email backend<br/>files in apps/api/var/emails locally]
   Django -->|OpenAPI| Schema[API consumers]
 ```
 
-A modular monolith keeps database transactions within one process boundary. The browser has no database credentials. Vite serves local assets and forwards API requests. Production will need an equivalent routing boundary and hardened settings. The health request measures HTTP liveness only. Migrations and database tests check persistence separately.
+A modular monolith keeps database transactions within one process boundary. The browser has no database credentials. Vite serves local assets and forwards API requests, so the browser sees one origin and session cookies need no cross-site configuration. Production will need an equivalent routing boundary and hardened settings. The health request measures HTTP liveness only. Migrations and database tests check persistence separately.
 
-Accounts owns identity. Future campaign operations must filter by authorized owner before object lookup and derive ownership on writes. Public endpoints will expose explicitly published fields only. UUIDs are identifiers. Permissions must be checked separately. Avoid collecting lead data until consent, retention and deletion rules exist.
+## Accounts module
 
-See the [data model](data-model.md) and [first decision](../decisions/0001-foundation.md).
+Accounts owns identity and authentication. The module follows a transport and domain split.
+
+- `views.py` declares HTTP behavior, permissions, throttles and OpenAPI annotations. Every view inherits `CsrfEnforcedAPIView`, which runs Django's CSRF check for anonymous and authenticated callers alike.
+- `serializers.py` validates input and calls Django's `authenticate` and password validators.
+- `services.py` holds business rules: registration, reset link construction, reset token resolution and password persistence. It never logs email addresses, passwords or tokens.
+- `throttles.py` adds a rate limit keyed on a SHA-256 digest of the submitted email.
+- `managers.py` defines `canonicalize_email` and the email-based `UserManager`.
+
+Sessions are stored in PostgreSQL by `django.contrib.sessions`. The session cookie is `HttpOnly` and `SameSite=Lax`, and is marked `Secure` whenever `DJANGO_SECURE_COOKIES` is true. Email delivery runs synchronously inside the request; failures are logged with the user UUID and exception class and never change the response.
+
+## Sign-in sequence
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as Django /api/auth/
+  participant D as PostgreSQL
+  B->>A: GET csrf/
+  A-->>B: 200 {csrf_token} + csrftoken cookie
+  B->>A: POST login/ X-CSRFToken, {email, password}
+  A->>A: CSRF check, then throttles (IP, email digest)
+  A->>D: look up canonical email, verify hash
+  A->>D: create session, rotate key
+  A-->>B: 200 user + new sessionid cookie, CSRF token rotated
+  B->>A: GET me/
+  A-->>B: 200 user
+  B->>A: GET csrf/ then POST logout/ X-CSRFToken
+  A->>D: delete session
+  A-->>B: 204
+```
+
+The client fetches a fresh CSRF token before every unsafe request because login rotates it.
+
+## Password reset sequence
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as Django /api/auth/
+  participant M as Email backend
+  B->>A: POST password/reset/ {email}
+  A->>A: find active user with usable password
+  A->>M: link to DJANGO_FRONTEND_URL/reset-password/uid/token
+  A-->>B: 202 generic acknowledgement (same for unknown email)
+  B->>B: open /reset-password/:uid/:token
+  B->>A: POST password/reset/confirm/ {uid, token, new_password}
+  A->>A: lock user row, check token, validate and save password
+  A-->>B: 204, all sessions for the account invalidated
+```
+
+Reset links are built from the `DJANGO_FRONTEND_URL` setting, never from the request `Host` header. Token validation and the password update run in one transaction that holds a row lock on the user, so a concurrent submission of the same link waits, then sees the new password hash and fails.
+
+## Ownership and future modules
+
+Future campaign operations must filter by authorized owner before object lookup and derive ownership on writes. Public endpoints will expose explicitly published fields only. UUIDs are identifiers. Permissions must be checked separately. Avoid collecting lead data until consent, retention and deletion rules exist.
+
+Before production, throttle counters need a shared cache instead of per-process memory, email should move to an asynchronous worker, and `DJANGO_NUM_PROXIES` must match the deployed proxy chain.
+
+See the [data model](data-model.md), the [authentication API reference](../api/authentication.md) and decisions [0001](../decisions/0001-foundation.md) and [0002](../decisions/0002-session-authentication.md).
