@@ -98,6 +98,19 @@ CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
+# Trusted frontend origin used to build links in outgoing email (for example
+# ``{FRONTEND_URL}/reset-password/:uid/:token``). Never derived from the request Host.
+FRONTEND_URL = env("DJANGO_FRONTEND_URL", default="http://127.0.0.1:5173")
+
+PASSWORD_RESET_TIMEOUT = env.int("DJANGO_PASSWORD_RESET_TIMEOUT", default=60 * 60)
+
+# Local development writes each outgoing email to a file instead of sending it.
+EMAIL_BACKEND = env(
+    "DJANGO_EMAIL_BACKEND", default="django.core.mail.backends.filebased.EmailBackend"
+)
+EMAIL_FILE_PATH = env("DJANGO_EMAIL_FILE_PATH", default=str(BASE_DIR / "var" / "emails"))
+DEFAULT_FROM_EMAIL = env("DJANGO_DEFAULT_FROM_EMAIL", default="Waitlify <no-reply@localhost>")
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
@@ -106,6 +119,18 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Client IP for throttling comes from REMOTE_ADDR unless trusted proxies are declared.
+    # Leaving this as None would let clients spoof X-Forwarded-For to evade throttles.
+    "NUM_PROXIES": env.int("DJANGO_NUM_PROXIES", default=0),
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_register": "5/hour",
+        "auth_login": "10/min",
+        "auth_login_email": "20/hour",
+        "auth_password_change": "10/hour",
+        "auth_password_reset": "5/hour",
+        "auth_password_reset_email": "3/hour",
+        "auth_password_reset_confirm": "10/hour",
+    },
 }
 
 SPECTACULAR_SETTINGS = {
