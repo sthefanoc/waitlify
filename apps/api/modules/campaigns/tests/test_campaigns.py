@@ -187,7 +187,9 @@ def test_public_visibility(client, campaign, revocation):
         response = browser.get(url)
         assert response.status_code == 200
         assert "no-store" in response["Cache-Control"]
-        assert response.json() == {**page, "launch_date": None, "questions": []}
+        data = response.json()
+        assert len(data.pop("revision")) == 64
+        assert data == {**page, "launch_date": None, "questions": []}
         assert browser.patch(url, {}, format="json").status_code == 405
     assert public_url(edit(show_countdown=True)) == url
     assert visitor.get(url).json()["launch_date"] == "2030-03-01"

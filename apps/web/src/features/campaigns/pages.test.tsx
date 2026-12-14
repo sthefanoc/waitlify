@@ -231,7 +231,7 @@ it('moves questions by keyboard and saves deletions in array order', async () =>
   await user.click(screen.getByText('Save questionnaire'));
   expect(await screen.findByText('Questionnaire saved.')).toBeVisible();
 });
-it('renders only disabled visitor fields for all five types', async () => {
+it('keeps all five controls disabled when a legacy page lacks a revision', async () => {
   const key = item.id;
   const questions = ['short_text', 'long_text', 'single_choice', 'multiple_choice', 'boolean'].map(
     (kind) => ({ ...question, kind, options: ['A', 'B'] }),
@@ -247,4 +247,75 @@ it('renders only disabled visitor fields for all five types', async () => {
   for (const role of ['radio', 'checkbox', 'textbox'])
     for (const control of screen.getAllByRole(role)) expect(control).toBeDisabled();
   expect(api.requests.every((r) => r.method === 'GET')).toBe(true);
+});
+
+const registrationPath = publicRequest.slice(4) + 'registrations/';
+const published = { ...design, revision: 'current', questions: [] };
+it('submits typed answers once without credentials and removes the form after receipt', async () => {
+  const pending = deferred<FakeReply>();
+  const questions = ['short_text', 'long_text', 'single_choice', 'multiple_choice', 'boolean'].map(
+    (kind, i) => ({
+      kind,
+      id: 'q' + String(i),
+      label: kind,
+      required: true,
+      options: ['A', 'B'],
+      max_length: 10,
+    }),
+  );
+  const api = mockApi({
+    [publicRequest]: { body: { ...published, questions } },
+    ['POST ' + registrationPath]: () => pending.promise,
+  });
+  const { user } = renderRoute(shared);
+  await user.type(await screen.findByLabelText('Name'), 'Test');
+  await user.type(screen.getByLabelText('Email'), 'visitor@example.com');
+  await user.type(screen.getByLabelText('short_text'), 'Short');
+  await user.type(screen.getByLabelText('long_text'), 'Long');
+  await user.click(screen.getByRole('radio', { name: 'A' }));
+  await user.click(screen.getByRole('radio', { name: 'No' }));
+  const submit = screen.getByText('Join waitlist');
+  await user.click(submit);
+  expect(api.callsTo('POST', registrationPath)).toHaveLength(0);
+  await user.click(screen.getByLabelText(/I agree/));
+  await user.click(submit);
+  expect(screen.getByRole('alert')).toHaveTextContent('multiple_choice');
+  await user.click(screen.getByRole('checkbox', { name: 'B' }));
+  await user.dblClick(submit);
+  expect(submit).toBeDisabled();
+  const calls = api.callsTo('POST', registrationPath);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.init?.credentials).toBe('omit');
+  expect(calls[0]?.body).toEqual({
+    name: 'Test',
+    email: 'visitor@example.com',
+    consent: true,
+    revision: 'current',
+    answers: ['Short', 'Long', 'A', ['B'], false].map((value, i) => ({
+      question: 'q' + String(i),
+      value,
+    })),
+  });
+  pending.resolve({ status: 202, body: { detail: 'accepted' } });
+  expect(await screen.findByText(/request was received/)).toBeVisible();
+  expect(screen.queryByLabelText('Email')).toBeNull();
+});
+it.each([
+  [409, 'stale', /Questions changed/],
+  [409, 'full', /waitlist is full/],
+  [404, '', /waitlist is unavailable/],
+  [429, '', /Too many/],
+  [400, '', /Check your name/],
+  [503, '', /could not confirm/],
+] as const)('handles registration %s %s', async (status, detail, message) => {
+  mockApi({
+    [publicRequest]: { body: published },
+    ['POST ' + registrationPath]: { status, body: { detail } },
+  });
+  const { user } = renderRoute(shared);
+  await user.type(await screen.findByLabelText('Name'), 'Test');
+  await user.type(screen.getByLabelText('Email'), 'visitor@example.com');
+  await user.click(screen.getByLabelText(/I agree/));
+  await user.click(screen.getByText('Join waitlist'));
+  expect(await screen.findByText(message)).toBeVisible();
 });

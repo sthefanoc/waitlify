@@ -6,6 +6,8 @@ export const types = {
   boolean: 'Yes or no',
 };
 export interface Visible {
+  id?: string;
+  max_length?: number | null;
   kind: keyof typeof types;
   label: string;
   description: string;

@@ -69,6 +69,10 @@ export function PageEditor({
             : 'Activate the campaign to enable publishing.'}
         </p>
       )}
+      <p>
+        Published pages accept waitlist registrations. Include a contact for removal requests in the
+        supporting text. Avoid asking for sensitive information.
+      </p>
       <div className="grid gap-6 lg:grid-cols-2">
         <form
           onChange={() => {

@@ -109,10 +109,10 @@ def test_access_and_publication(setup):
         {**choice, "kind": "multiple_choice"},
         {"kind": "boolean", "label": "Ready", "required": True},
     ]
-    assert save(client, url, questions).status_code == 200
-    assert visitor.get(path).json()["questions"] == [
-        {"description": "", "options": [], "required": False, **q} for q in questions
-    ]
+    saved = save(client, url, questions).json()
+    public = visitor.get(path).json()
+    assert public["questions"] == saved["questions"]
+    assert public["revision"] == saved["revision"]
     c.refresh_from_db()
     client.patch(detail, {"publish": False}, format="json")
     assert visitor.get(path).status_code == 404
