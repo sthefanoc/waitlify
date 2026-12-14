@@ -12,9 +12,10 @@ from drf_spectacular.utils import (
 from rest_framework import generics, serializers
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import JSONParser
+from rest_framework.permissions import AllowAny
 
 from .models import Campaign, Status
-from .serializers import CampaignSerializer
+from .serializers import CampaignSerializer, PublicPageSerializer
 
 
 class CampaignPagination(PageNumberPagination):
@@ -129,3 +130,24 @@ class Detail(OwnedCampaigns, generics.RetrieveUpdateDestroyAPIView):
     @transaction.atomic
     def delete(self, request, *args, **kwargs):
         return super().delete(request, *args, **kwargs)
+
+
+@method_decorator(never_cache, name="dispatch")
+class PublicPage(generics.RetrieveAPIView):
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+    serializer_class = PublicPageSerializer
+    lookup_field = "public_key"
+
+    def get_queryset(self):
+        return Campaign.objects.filter(status=Status.ACTIVE, slug=self.kwargs["slug"].lower())
+
+    @extend_schema(
+        description="Anonymous published page. Use the slug and key from public_path.",
+        responses={
+            200: PublicPageSerializer,
+            404: OpenApiResponse(response=OpenApiTypes.OBJECT, description="Page unavailable."),
+        },
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)

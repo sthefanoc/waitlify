@@ -1,6 +1,6 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Public pages and payments remain future work.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Lead collection and payments remain future work.
 
 ## Local setup
 
@@ -83,6 +83,12 @@ Run `python apps/api/manage.py migrate` with the virtual environment active, sig
 
 To check isolation locally, use two independent browser profiles. Create a campaign in each and try opening the other profile’s detail URL. Expect a missing campaign and no matching search result. See the [campaign contract](docs/api/campaigns.md) for authenticated write checks.
 
+### Public pages
+
+Apply campaign migration 0002 before starting the API. Existing campaigns stay private. On a campaign detail page, customize the brand, headline, supporting text, copy button, palette and alignment. Set an optional launch date under **Edit campaign** and enable its countdown to midnight UTC. **Save page** persists a private preview or updates a live page immediately. Choose **Activate**, then **Save and publish** and **Copy public URL**. Open the link in a signed-out window. The visitor button copies the link. No registration occurs.
+
+Unpublishing, pausing, archiving, changing the slug or deleting invalidates the old link on subsequent requests. Share the new URL after republishing or renaming the slug. See [publication rules](docs/decisions/0004-public-pages.md), [acceptance checks](docs/milestones/04-public-pages-and-customization.md) and the [draft article](blog/04-public-campaign-pages-and-customization.md).
+
 ## Checks
 
 From the root with the virtual environment active and PostgreSQL running, use
@@ -124,4 +130,4 @@ pytest-django creates a separate test database. Use a local role allowed to crea
 
 MIT is recommended for straightforward reuse with attribution. The owner has yet to approve a license. Public visibility alone does not grant an open-source license.
 
-Browse [Swagger UI](http://127.0.0.1:8001/api/docs/) or download the [OpenAPI schema](http://127.0.0.1:8001/api/schema/). Django reads the root environment file with django-environ. The template enables local debug mode. Keep debug disabled and supply independent credentials outside local development. React uses strict TypeScript and Tailwind via Vite. Django defaults to authenticated session access. Health, documentation and the public authentication endpoints are explicit exceptions.
+Browse [Swagger UI](http://127.0.0.1:8001/api/docs/) or download the [OpenAPI schema](http://127.0.0.1:8001/api/schema/). Django reads the root environment file with django-environ. The template enables local debug mode. Keep debug disabled and supply independent credentials outside local development. React uses strict TypeScript and Tailwind via Vite. Django defaults to authenticated session access. Published campaign reads, health, documentation and the public authentication endpoints are explicit exceptions.

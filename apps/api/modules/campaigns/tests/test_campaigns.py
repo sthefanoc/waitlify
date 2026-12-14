@@ -153,3 +153,107 @@ def test_concurrent_slug_claims(owner):
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(claim, [owner, other])) == [201, 400]
     assert Campaign.objects.filter(slug="orbit-show-day").count() == 1
+
+
+def public_url(item):
+    return "/api/public/campaigns/" + item["public_path"].removeprefix("/p/") + "/"
+
+
+@pytest.mark.parametrize(
+    "revocation", [{"status": "paused"}, {"status": "archived"}, {"publish": False}]
+)
+def test_public_visibility(client, campaign, revocation):
+    path = f"{URL}{campaign.pk}/"
+    visitor = APIClient()
+
+    def edit(**data):
+        response = client.patch(path, data, format="json")
+        assert response.status_code == 200
+        return response.json()
+
+    assert client.patch(path, {"publish": True}, format="json").status_code == 400
+    assert edit(status="active")["public_path"] is None
+    page = {
+        "brand": "Studio",
+        "headline": "Launch",
+        "supporting_text": "See you soon",
+        "theme": "forest",
+        "centered": False,
+        "show_countdown": False,
+        "cta": "Copy",
+    }
+    url = public_url(edit(**page, launch_date="2030-03-01", publish=True))
+    for browser in (visitor, client):
+        response = browser.get(url)
+        assert response.status_code == 200
+        assert "no-store" in response["Cache-Control"]
+        assert response.json() == {**page, "launch_date": None}
+        assert browser.patch(url, {}, format="json").status_code == 405
+    assert public_url(edit(show_countdown=True)) == url
+    assert visitor.get(url).json()["launch_date"] == "2030-03-01"
+    assert edit(**revocation)["public_path"] is None
+    assert visitor.get(url).status_code == 404
+    if revocation.get("status") == "archived":
+        edit(status="draft")
+    assert edit(status="active")["public_path"] is None
+    assert public_url(edit(publish=True)) != url
+    assert visitor.get(url).status_code == 404
+
+
+def test_stale_links(client, campaign):
+    path = f"{URL}{campaign.pk}/"
+
+    def publish(slug):
+        return public_url(
+            client.patch(
+                path, {"slug": slug, "status": "active", "publish": True}, format="json"
+            ).json()
+        )
+
+    old = publish("New_slug")
+    assert "/new-slug/" in old
+    assert client.get(old).status_code == 200
+    publish("changed")
+    assert client.get(old).status_code == 404
+    current = publish("new-slug")
+    assert current != old
+    assert client.delete(path).status_code == 204
+    other = User.objects.create_user(email="other@example.com")
+    replacement = other.campaigns.create(
+        name="Other", slug="new-slug", status="active", public_key=uuid4()
+    )
+    assert (
+        client.patch(
+            f"{URL}{replacement.pk}/", {"headline": "Changed", "publish": False}, format="json"
+        ).status_code
+        == 404
+    )
+    assert client.get(current).status_code == 404
+    assert client.get(public_url({"public_path": replacement.public_path})).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"brand": " "},
+        {"headline": "<script>"},
+        {"cta": "x" * 41},
+        {"theme": "url(javascript:x)"},
+        {"supporting_text": "x" * 1001},
+        {"show_countdown": "false"},
+        {"centered": 1},
+        {"publish": "yes"},
+        {"public_path": "fake"},
+        {"public_key": str(uuid4())},
+        {"url": "javascript:x"},
+        {"css": "body{}"},
+    ],
+)
+def test_page_validation(client, campaign, data):
+    assert client.patch(f"{URL}{campaign.pk}/", data, format="json").status_code == 400
+
+
+@pytest.mark.parametrize("data", [{"public_key": uuid4()}, {"theme": "unknown"}, {"cta": " "}])
+def test_page_constraints(campaign, data):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Campaign.objects.filter(pk=campaign.pk).update(**data)

@@ -8,7 +8,17 @@ export interface Fields {
   description: string;
   launch_date: string | null;
 }
-export interface Campaign extends Fields {
+export interface Design {
+  brand: string;
+  headline: string;
+  supporting_text: string;
+  cta: string;
+  theme: 'forest' | 'sunset' | 'indigo';
+  centered: boolean;
+  show_countdown: boolean;
+}
+export interface Campaign extends Fields, Design {
+  public_path: string | null;
   id: string;
   status: Status;
   transitions: Status[];
@@ -58,7 +68,10 @@ export async function retrieve(id: string, signal: AbortSignal) {
 export async function create(body: Fields) {
   return campaign(await apiRequest(root, { method: 'POST', body }));
 }
-export async function update(id: string, body: Fields | { status: Status }) {
+export async function update(
+  id: string,
+  body: Fields | { status: Status } | (Partial<Design> & { publish?: boolean }),
+) {
   return campaign(await apiRequest(path(id), { method: 'PATCH', body }));
 }
 export async function remove(id: string) {

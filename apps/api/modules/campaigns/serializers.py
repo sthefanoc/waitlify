@@ -1,7 +1,24 @@
+from datetime import date
+
 from django.utils.text import slugify
 from rest_framework import serializers
 
 from .models import TRANSITIONS, Campaign, Status
+
+PAGE_FIELDS = ("brand", "headline", "supporting_text", "cta", "theme", "centered", "show_countdown")
+
+
+class PublicPageSerializer(serializers.ModelSerializer):
+    launch_date = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Campaign
+        fields = (*PAGE_FIELDS, "launch_date")
+        read_only_fields = fields
+
+    def get_launch_date(self, obj) -> date | None:
+        """Midnight UTC on this date. Hidden or unscheduled dates return null."""
+        return obj.launch_date if obj.show_countdown else None
 
 
 class CampaignSerializer(serializers.ModelSerializer):
@@ -10,11 +27,19 @@ class CampaignSerializer(serializers.ModelSerializer):
         help_text="Globally unique ASCII slug. "
         "Spaces and underscores become hyphens. Use lowercase letters and digits.",
     )
+    publish = serializers.BooleanField(
+        required=False,
+        write_only=True,
+        help_text="True publishes an active page. False revokes its link.",
+    )
     transitions = serializers.SerializerMethodField()
 
     class Meta:
         model = Campaign
         fields = (
+            *PAGE_FIELDS,
+            "public_path",
+            "publish",
             "id",
             "name",
             "slug",
@@ -38,10 +63,33 @@ class CampaignSerializer(serializers.ModelSerializer):
         return normalized
 
     def validate(self, attrs):
-        if set(self.initial_data) - {"name", "slug", "description", "launch_date", "status"}:
+        if set(self.initial_data) - {
+            *PAGE_FIELDS,
+            "publish",
+            "name",
+            "slug",
+            "description",
+            "launch_date",
+            "status",
+        }:
             raise serializers.ValidationError("Unexpected or read-only field.")
         current = self.instance.status if self.instance else Status.DRAFT
         target = attrs.get("status", current)
         if target != current and (not self.instance or target not in TRANSITIONS[current]):
             raise serializers.ValidationError({"status": "This status change is not allowed."})
+        for key in ("brand", "headline", "supporting_text", "cta"):
+            if key in attrs and (
+                not isinstance(self.initial_data[key], str) or any(c in attrs[key] for c in "<>")
+            ):
+                raise serializers.ValidationError({key: "Use plain text without angle brackets."})
+        for key in ("publish", "show_countdown", "centered"):
+            if key in attrs and type(self.initial_data[key]) is not bool:
+                raise serializers.ValidationError({key: "Use true or false."})
+        publish = attrs.pop("publish", None)
+        if publish and target != Status.ACTIVE:
+            raise serializers.ValidationError(
+                {"publish": "Activate the campaign before publishing."}
+            )
+        if self.instance:
+            attrs["public_key"] = self.instance.publication_key(attrs, publish)
         return attrs
