@@ -3,6 +3,7 @@ import { apiRequest } from '../../lib/api';
 export const statuses = ['draft', 'active', 'paused', 'archived'] as const;
 export type Status = (typeof statuses)[number];
 export interface Fields {
+  capacity?: number | null;
   name: string;
   slug: string;
   description: string;

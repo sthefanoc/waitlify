@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "modules.campaigns",
     "modules.questionnaires",
     "modules.health",
+    "modules.leads",
 ]
 
 MIDDLEWARE = [

@@ -3,8 +3,12 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from modules.campaigns.views import PublicPage
+from modules.leads.views import Registration
 
 urlpatterns = [
+    path(
+        "api/public/campaigns/<slug:slug>/<uuid:public_key>/registrations/", Registration.as_view()
+    ),
     path(
         "api/public/campaigns/<slug:slug>/<uuid:public_key>/",
         PublicPage.as_view(),

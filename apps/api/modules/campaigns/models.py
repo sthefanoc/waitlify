@@ -50,6 +50,7 @@ class Campaign(models.Model):
     theme = models.CharField(max_length=12, choices=Theme, default=Theme.INDIGO)
     centered = models.BooleanField(default=True)
     show_countdown = models.BooleanField(default=False)
+    capacity = models.PositiveIntegerField(null=True, blank=True)
     public_key = models.UUIDField(null=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -63,6 +64,7 @@ class Campaign(models.Model):
         )
         indexes = (models.Index(fields=["owner", "-created_at", "-id"]),)
         constraints = (
+            models.CheckConstraint(condition=models.Q(capacity__gt=0), name="positive_capacity"),
             models.CheckConstraint(
                 condition=models.Q(public_key__isnull=True) | models.Q(status=Status.ACTIVE),
                 name="only_active_public",

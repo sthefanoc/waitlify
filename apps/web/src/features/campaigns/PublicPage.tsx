@@ -1,3 +1,4 @@
+import { Registration } from './Registration';
 import { Questions } from './Questions';
 import type { Visible } from './question';
 import { useState, useEffect } from 'react';
@@ -5,7 +6,7 @@ import { useParams } from 'react-router';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import type { Design } from './api';
 
-type Page = Design & { questions?: Visible[]; launch_date: string | null };
+type Page = Design & { revision?: string; questions?: Visible[]; launch_date: string | null };
 const themes = {
   indigo: ['bg-indigo-50 text-indigo-950', 'bg-indigo-800'],
   forest: ['bg-emerald-50 text-emerald-950', 'bg-emerald-800'],
@@ -85,7 +86,16 @@ export function Canvas({ page, url }: { page: Page; url?: string }) {
         </Heading>
         <p className="text-lg leading-relaxed whitespace-pre-wrap">{page.supporting_text}</p>
         {page.show_countdown && page.launch_date && <Countdown date={page.launch_date} />}
-        {page.questions?.length ? <Questions questions={page.questions} /> : null}
+        {url && page.revision ? (
+          <Registration
+            questions={page.questions ?? []}
+            revision={page.revision}
+            endpoint={'/api/public/campaigns/' + new URL(url).pathname.slice(3) + '/registrations/'}
+            button={button}
+          />
+        ) : page.questions?.length ? (
+          <Questions questions={page.questions} />
+        ) : null}
         {url ? (
           <CopyLink url={url} label={page.cta} style={button} />
         ) : (

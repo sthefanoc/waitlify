@@ -78,8 +78,7 @@ export function LandingPage() {
             Turn launch interest into a waitlist you can act on.
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-pretty text-slate-600">
-            Waitlify is in development. Create an account to explore the workspace. Campaigns and
-            signups are coming later.
+            Create a campaign, publish a page and invite visitors to join your waitlist.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link

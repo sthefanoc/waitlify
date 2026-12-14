@@ -57,4 +57,6 @@ PATCH an active campaign with `{"headline":"Orbit opens soon","publish":true}` t
 
 ## Anonymous read
 
-GET `/api/public/campaigns/{slug}/{public_key}/` using the path segments above. No session or CSRF required. A matching active publication returns 200 with no-store and exactly the seven page fields plus ordered [questions](questionnaires.md) and `launch_date` (null unless set and enabled). The date denotes 00:00 UTC. The timer stops counting at zero and never changes status. Missing, revoked and mismatched links return 404. Writes return 405. Neither the public UUID nor slug grants management access.
+GET `/api/public/campaigns/{slug}/{public_key}/` using the path segments above. No session or CSRF required. A matching active publication returns 200 with no-store and exactly the seven page fields plus `revision`, ordered [questions](questionnaires.md) and `launch_date` (null unless set and enabled). The date denotes 00:00 UTC. The timer stops counting at zero and never changes status. Missing, revoked and mismatched links return 404. Writes return 405. Neither the public UUID nor slug grants management access.
+
+Owner POST and PATCH accept nullable integer `capacity` (1–2147483647). Null is unlimited. Reducing capacity retains existing leads and blocks new entries while occupancy meets or exceeds the limit. The public page omits capacity and counts. See [registration](registrations.md).

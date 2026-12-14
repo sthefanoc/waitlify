@@ -1,6 +1,6 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Lead collection and payments remain future work.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Payments remain future work.
 
 ## Local setup
 
@@ -85,7 +85,7 @@ To check isolation locally, use two independent browser profiles. Create a campa
 
 ### Public pages
 
-Apply campaign migration 0002 before starting the API. Existing campaigns stay private. On a campaign detail page, customize the brand, headline, supporting text, copy button, palette and alignment. Set an optional launch date under **Edit campaign** and enable its countdown to midnight UTC. **Save page** persists a private preview or updates a live page immediately. Choose **Activate**, then **Save and publish** and **Copy public URL**. Open the link in a signed-out window. The visitor button copies the link. No registration occurs.
+Apply campaign migration 0002 before starting the API. Existing campaigns stay private. On a campaign detail page, customize the brand, headline, supporting text, copy button, palette and alignment. Set an optional launch date under **Edit campaign** and enable its countdown to midnight UTC. **Save page** persists a private preview or updates a live page immediately. Choose **Activate**, then **Save and publish** and **Copy public URL**. Open the link in a signed-out window. The share button still copies the link independently of registration.
 
 Unpublishing, pausing, archiving, changing the slug or deleting invalidates the old link on subsequent requests. Share the new URL after republishing or renaming the slug. See [publication rules](docs/decisions/0004-public-pages.md), [acceptance checks](docs/milestones/04-public-pages-and-customization.md) and the [draft article](blog/04-public-campaign-pages-and-customization.md).
 
@@ -93,7 +93,13 @@ Unpublishing, pausing, archiving, changing the slug or deleting invalidates the 
 
 After migrating, open a campaign and choose **Open questionnaire builder**. Add up to 25 questions, adjust required flags and text limits or choice options, then use Move up and Move down to order them. The builder previews your unsaved draft with the saved page theme. Save questionnaire commits the entire list and updates an existing publication immediately. Discard and reload replaces local edits with the server version. Leaving the page discards unsaved edits.
 
-The public preview has disabled controls. No answers are accepted. See the [API](docs/api/questionnaires.md), [decision](docs/decisions/0005-questionnaires.md), [acceptance checks](docs/milestones/05-dynamic-questionnaire-builder.md) and [draft article](blog/05-dynamic-questionnaire-builder.md).
+Owner previews have disabled controls. See the [API](docs/api/questionnaires.md), [decision](docs/decisions/0005-questionnaires.md), [acceptance checks](docs/milestones/05-dynamic-questionnaire-builder.md) and [draft article](blog/05-dynamic-questionnaire-builder.md).
+
+## Lead registration
+
+Apply all migrations before deploying both clients. **Existing active published links now accept registrations**, even without questions. Unpublish first if necessary. Review the copy, remove sensitive questions and provide an organizer contact in the supporting text. Set a positive capacity under Edit campaign or leave it blank for unlimited places. Open the published URL anonymously, answer required questions, consent and select Join waitlist. The acknowledgement deliberately says nothing about prior submissions.
+
+Schedule `python apps/api/manage.py purge_leads` daily in each deployment. It permanently deletes records aged 180 days and their answers. No scheduler is installed. See the [registration contract and removal procedure](docs/api/registrations.md), [decision](docs/decisions/0006-registration.md), [checks](docs/milestones/06-lead-registration-and-data-protection.md) and [draft article](blog/06-lead-registration-and-data-protection.md).
 
 ## Checks
 
@@ -136,4 +142,4 @@ pytest-django creates a separate test database. Use a local role allowed to crea
 
 MIT is recommended for straightforward reuse with attribution. The owner has yet to approve a license. Public visibility alone does not grant an open-source license.
 
-Browse [Swagger UI](http://127.0.0.1:8001/api/docs/) or download the [OpenAPI schema](http://127.0.0.1:8001/api/schema/). Django reads the root environment file with django-environ. The template enables local debug mode. Keep debug disabled and supply independent credentials outside local development. React uses strict TypeScript and Tailwind via Vite. Django defaults to authenticated session access. Published campaign reads, health, documentation and the public authentication endpoints are explicit exceptions.
+Browse [Swagger UI](http://127.0.0.1:8001/api/docs/) or download the [OpenAPI schema](http://127.0.0.1:8001/api/schema/). Django reads the root environment file with django-environ. The template enables local debug mode. Keep debug disabled and supply independent credentials outside local development. React uses strict TypeScript and Tailwind via Vite. Django defaults to authenticated session access. Public campaign reads and registration, health, documentation and the public authentication endpoints are explicit exceptions.

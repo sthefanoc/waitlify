@@ -25,4 +25,4 @@ The example revision is illustrative. Every returned question includes a UUID `i
 
 Strings are trimmed. Angle brackets, unknown properties and duplicate case-folded options are rejected. A 400 indicates invalid JSON, invalid configuration or repeated or unknown question IDs. A 403 indicates missing authentication or failed CSRF. A 404 hides missing and foreign campaigns. A 409 means the saved content changed. Preserve local work before fetching the current document and reconciling. Other methods for mutation return 405. Non-JSON writes return 415.
 
-The [public read](campaigns.md) includes an ordered `questions` array containing only kind, label, description, required and options. No separate publication switch exists. No response endpoint exists. The generated OpenAPI contract is available at `/api/schema/`.
+The [public read](campaigns.md) includes an ordered `questions` array containing id, kind, label, description, required, options and max_length, alongside the document revision. No separate publication switch exists. Use the [registration endpoint](registrations.md) for answers. The generated OpenAPI contract is available at `/api/schema/`.

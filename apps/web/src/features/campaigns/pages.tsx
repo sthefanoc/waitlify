@@ -200,6 +200,7 @@ export function CampaignForm({ item }: { item?: Campaign }) {
     const fields = {
       name: field(values, 'name'),
       slug: field(values, 'slug'),
+      capacity: Number(field(values, 'capacity')) || null,
       description: field(values, 'description'),
       launch_date: field(values, 'launch_date') || null,
     };
@@ -247,6 +248,17 @@ export function CampaignForm({ item }: { item?: Campaign }) {
           rows={5}
           maxLength={3000}
           defaultValue={item?.description}
+          className={input}
+        />
+      </label>
+      <label className="block">
+        Waitlist capacity (blank for unlimited)
+        <input
+          name="capacity"
+          type="number"
+          min={1}
+          max={2147483647}
+          defaultValue={item?.capacity ?? ''}
           className={input}
         />
       </label>
@@ -343,6 +355,7 @@ function RecordPage({ id, edit }: { id: string; edit: boolean }) {
             {[
               ['Slug', item.slug],
               ['Status', item.status],
+              ['Capacity', String(item.capacity ?? 'Unlimited')],
               ['Launch date', item.launch_date ?? 'Unscheduled'],
             ].map(([label, value]) => (
               <div key={label}>

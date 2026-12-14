@@ -1,10 +1,10 @@
 from datetime import date
 
 from django.utils.text import slugify
-from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from modules.questionnaires.serializers import PublicQuestion
+from modules.questionnaires.serializers import OwnerQuestion
+from modules.questionnaires.services import snapshot
 
 from .models import TRANSITIONS, Campaign, Status
 
@@ -12,25 +12,30 @@ PAGE_FIELDS = ("brand", "headline", "supporting_text", "cta", "theme", "centered
 
 
 class PublicPageSerializer(serializers.ModelSerializer):
-    questions = serializers.SerializerMethodField()
+    questions = OwnerQuestion(many=True, read_only=True)
+    revision = serializers.CharField(read_only=True)
     launch_date = serializers.SerializerMethodField()
 
     class Meta:
         model = Campaign
-        fields = (*PAGE_FIELDS, "launch_date", "questions")
+        fields = (*PAGE_FIELDS, "launch_date", "questions", "revision")
         read_only_fields = fields
 
-    @extend_schema_field(PublicQuestion(many=True))
-    def get_questions(self, obj):
-        # Publication can change between the campaign and question reads.
-        if not obj.public_key:
-            return []
-        rows = obj.questions.filter(
-            campaign__status=Status.ACTIVE,
-            campaign__public_key=obj.public_key,
-            campaign__slug=obj.slug,
+    def to_representation(self, obj):
+        rows = (
+            obj.questions.filter(
+                campaign__status=Status.ACTIVE,
+                campaign__public_key=obj.public_key,
+                campaign__slug=obj.slug,
+            )
+            if obj.public_key
+            else []
         )
-        return PublicQuestion(rows, many=True).data
+        return {
+            **{key: getattr(obj, key) for key in PAGE_FIELDS},
+            "launch_date": self.get_launch_date(obj),
+            **snapshot(rows),
+        }
 
     def get_launch_date(self, obj) -> date | None:
         """Midnight UTC on this date. Hidden or unscheduled dates return null."""
@@ -38,6 +43,9 @@ class PublicPageSerializer(serializers.ModelSerializer):
 
 
 class CampaignSerializer(serializers.ModelSerializer):
+    capacity = serializers.IntegerField(
+        min_value=1, max_value=2147483647, allow_null=True, required=False
+    )
     slug = serializers.CharField(
         max_length=80,
         help_text="Globally unique ASCII slug. "
@@ -55,6 +63,7 @@ class CampaignSerializer(serializers.ModelSerializer):
         fields = (
             *PAGE_FIELDS,
             "public_path",
+            "capacity",
             "publish",
             "id",
             "name",
@@ -81,6 +90,7 @@ class CampaignSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if set(self.initial_data) - {
             *PAGE_FIELDS,
+            "capacity",
             "publish",
             "name",
             "slug",
