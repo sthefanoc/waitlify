@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "modules.accounts",
+    "modules.campaigns",
     "modules.health",
 ]
 
