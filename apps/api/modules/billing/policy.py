@@ -1,12 +1,15 @@
 from django.contrib.auth import get_user_model
 from django.utils.timezone import now
 
-from modules.campaigns.models import Campaign
+from modules.campaigns.models import Campaign, CampaignDomain
 from modules.leads.models import Lead
 
 from .models import Subscription
 
-PLANS = {"Free": {"active": 2, "leads": 500}, "Pro": {"active": 25, "leads": 25000}}
+PLANS = {
+    "Free": {"active": 2, "managed": 2, "custom": 0, "leads": 500},
+    "Pro": {"active": 25, "managed": 25, "custom": 5, "leads": 25000},
+}
 
 
 def plan(record):
@@ -19,6 +22,8 @@ def plan(record):
 
 
 def usage(owner, key):
+    if key in ("managed", "custom"):
+        return CampaignDomain.objects.filter(campaign__owner_id=owner, kind=key).count()
     if key == "active":
         return Campaign.objects.filter(owner_id=owner, status="active").count()
     return Lead.objects.filter(campaign__owner_id=owner).count()

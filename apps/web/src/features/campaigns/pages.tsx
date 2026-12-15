@@ -1,3 +1,4 @@
+import { Domains } from './Domains';
 import { Billing } from './Billing';
 import { Payments } from './Payments';
 import { Email } from './Email';
@@ -399,6 +400,7 @@ function RecordPage({ id, edit }: { id: string; edit: boolean }) {
       {item && (
         <>
           {' '}
+          <Domains key={'domains-' + item.id} id={item.id} />
           <Payments key={'payment-' + item.id} id={item.id} />
           <Email key={'email-' + item.id} id={item.id} />
           <Leads key={'leads-' + item.id} id={item.id} />

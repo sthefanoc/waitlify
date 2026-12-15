@@ -126,7 +126,12 @@ class Registration(APIView):
         try:
             data = RegistrationData(data=request.data)
             data.is_valid(raise_exception=True)
-            result = register(slug, public_key, **data.validated_data)
+            result = register(
+                slug,
+                public_key,
+                domain_id=getattr(request, "domain_id", None),
+                **data.validated_data,
+            )
         except (ParseError, ValidationError, ValueError, RecursionError):
             return Response({"detail": "Check name, email, consent and answers."}, status=400)
         if isinstance(result, Payment):

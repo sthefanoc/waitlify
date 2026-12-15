@@ -3,12 +3,14 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from modules.billing.views import Billing, Hook
+from modules.campaigns.domain_views import Domains
 from modules.campaigns.views import PublicPage
 from modules.leads.views import Registration
 from modules.notifications.views import EmailSettings, Unsubscribe
 from modules.payments.views import Settings, Status, Webhook
 
 urlpatterns = [
+    path("api/campaigns/<uuid:pk>/domains/", Domains.as_view()),
     path("api/billing/", Billing.as_view()),
     path("api/billing/webhook/", Hook.as_view()),
     path("api/campaigns/<uuid:pk>/payments/", Settings.as_view()),
