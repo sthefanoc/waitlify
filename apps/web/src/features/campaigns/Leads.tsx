@@ -18,6 +18,7 @@ interface Row {
   id: string;
   name: string;
   email: string;
+  reservation?: string;
   consented_at: string;
 }
 interface Results {
@@ -274,6 +275,7 @@ function Table({
                     >
                       {r.name}
                     </button>
+                    <div className="text-xs capitalize">{r.reservation}</div>
                   </td>
                   <td className="py-3 pr-2">{r.email}</td>
                   <td className="py-3">{r.consented_at.slice(0, 16).replace('T', ' ')}</td>

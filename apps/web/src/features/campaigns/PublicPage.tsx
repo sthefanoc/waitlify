@@ -6,7 +6,13 @@ import { useParams } from 'react-router';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import type { Design } from './api';
 
-type Page = Design & { revision?: string; questions?: Visible[]; launch_date: string | null };
+import type { Price } from './payment';
+type Page = Design & {
+  price?: Price;
+  revision?: string;
+  questions?: Visible[];
+  launch_date: string | null;
+};
 const themes = {
   indigo: ['bg-indigo-50 text-indigo-950', 'bg-indigo-800'],
   forest: ['bg-emerald-50 text-emerald-950', 'bg-emerald-800'],
@@ -88,6 +94,7 @@ export function Canvas({ page, url }: { page: Page; url?: string }) {
         {page.show_countdown && page.launch_date && <Countdown date={page.launch_date} />}
         {url && page.revision ? (
           <Registration
+            price={page.price}
             questions={page.questions ?? []}
             revision={page.revision}
             endpoint={'/api/public/campaigns/' + new URL(url).pathname.slice(3) + '/registrations/'}
