@@ -13,6 +13,7 @@ from rest_framework.test import APIRequestFactory
 
 from modules.accounts.throttles import EmailRateThrottle
 from modules.accounts.views import LoginView
+from modules.notifications.tasks import drain
 
 from .support import (
     LOGIN_URL,
@@ -110,6 +111,8 @@ def test_password_reset_is_throttled_per_email_across_ips(
     _assert_throttled(
         browser.post(PASSWORD_RESET_URL, {"email": user.email}, REMOTE_ADDR="10.0.1.99")
     )
+    assert not mailoutbox
+    drain()
     assert len(mailoutbox) == 3
 
 

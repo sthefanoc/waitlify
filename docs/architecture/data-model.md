@@ -1,6 +1,6 @@
 # Identity and proposed relationships
 
-User, Campaign, Question, Lead and Answer are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
+User, Campaign, Question, Lead, Delivery and Answer are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
 
 ```mermaid
 erDiagram
@@ -32,6 +32,8 @@ erDiagram
     boolean show_countdown
     int capacity "nullable positive"
     uuid public_key "nullable, active pages only"
+    datetime notify_at
+    datetime announced_at
     date launch_date "nullable"
     datetime created_at
     datetime updated_at
@@ -54,6 +56,21 @@ erDiagram
     string email "unique within campaign"
     datetime consented_at "expiry and campaign timeline indexes"
     smallint consent_version
+    boolean launch_opt_in
+    datetime unsubscribed_at
+  }
+  LEAD o|--o{ DELIVERY : receives
+  USER o|--o{ DELIVERY : resets
+  DELIVERY {
+    uuid id PK
+    uuid lead_id FK "unique with kind"
+    uuid user_id FK
+    string kind "exactly one target"
+    string state
+    datetime due
+    datetime created
+    smallint attempts
+    string fingerprint "reset only"
   }
   ANSWER {
     uuid id PK

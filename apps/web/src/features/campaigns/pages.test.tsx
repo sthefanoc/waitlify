@@ -290,6 +290,7 @@ it('submits typed answers once without credentials and removes the form after re
     name: 'Test',
     email: 'visitor@example.com',
     consent: true,
+    launch_opt_in: false,
     revision: 'current',
     answers: ['Short', 'Long', 'A', ['B'], false].map((value, i) => ({
       question: 'q' + String(i),

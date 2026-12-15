@@ -24,8 +24,13 @@ flowchart LR
   Campaigns -->|owner scoped ORM| DB
   Django --> Accounts
   Accounts -->|ORM via psycopg| DB[(PostgreSQL 17<br/>users, sessions and campaigns)]
-  Accounts -->|per-process memory cache| Throttle[(Throttle counters)]
-  Accounts -->|send_mail| Mail[Email backend<br/>files in apps/api/var/emails locally]
+  Accounts -->|shared Redis| Throttle[(Throttle counters)]
+  Accounts -->|welcome or existing account| Mail[Local Mailpit]
+  Django -->|registration and delivery intent| DB
+  Beat[Celery Beat] -->|periodic jobs| Broker[Redis broker]
+  Broker --> Worker[Celery worker]
+  Worker <-->|claim, recheck, record outcome and purge| DB
+  Worker -->|SMTP| Mail
   Django -->|OpenAPI| Schema[API consumers]
 ```
 
@@ -41,7 +46,7 @@ Accounts owns identity and authentication. The module follows a transport and do
 - `throttles.py` adds a rate limit keyed on a SHA-256 digest of the submitted email.
 - `managers.py` defines `canonicalize_email` and the email-based `UserManager`.
 
-Sessions are stored in PostgreSQL by `django.contrib.sessions`. The session cookie is `HttpOnly` and `SameSite=Lax`, and is marked `Secure` whenever `DJANGO_SECURE_COOKIES` is true. Email delivery runs synchronously inside the request; failures are logged with the user UUID and exception class and never change the response.
+Sessions are stored in PostgreSQL by `django.contrib.sessions`. The session cookie is `HttpOnly` and `SameSite=Lax`, and is marked `Secure` whenever `DJANGO_SECURE_COOKIES` is true. Welcome and duplicate account notices run synchronously inside the request. Their failures are logged with the user UUID and exception class and never change the response.
 
 ## Sign-in sequence
 
@@ -75,8 +80,10 @@ sequenceDiagram
   participant M as Email backend
   B->>A: POST password/reset/ {email}
   A->>A: find active user with usable password
-  A->>M: link to DJANGO_FRONTEND_URL/reset-password/uid/token
+  A->>A: enqueue reset in PostgreSQL if eligible
   A-->>B: 202 generic acknowledgement (same for unknown email)
+  participant W as Worker
+  W->>M: recheck committed request and send frontend link
   B->>B: open /reset-password/:uid/:token
   B->>A: POST password/reset/confirm/ {uid, token, new_password}
   A->>A: lock user row, check token, validate and save password
@@ -95,7 +102,7 @@ The public route sits outside RootLayout. Its anonymous read uses a dedicated se
 
 The [builder](../../apps/web/src/features/campaigns/Builder.tsx) keeps drafts in component state. One ordered replacement carries the previous revision. The [service](../../apps/api/modules/questionnaires/services.py) reconciles IDs under a campaign lock. Owner previews remain disabled. Published forms submit against that same revision. See [ADR 0005](../decisions/0005-questionnaires.md).
 
-Before production, throttle counters need a shared cache instead of per-process memory, email should move to an asynchronous worker, and `DJANGO_NUM_PROXIES` must match the deployed proxy chain.
+Before production, `DJANGO_NUM_PROXIES` must match the deployed proxy chain.
 
 See the [data model](data-model.md), the [authentication API reference](../api/authentication.md) and decisions [0001](../decisions/0001-foundation.md) and [0002](../decisions/0002-session-authentication.md).
 

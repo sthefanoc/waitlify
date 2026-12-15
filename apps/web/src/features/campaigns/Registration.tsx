@@ -54,6 +54,7 @@ export function Registration({ questions, revision, endpoint, button }: Props) {
           name,
           email: form.get('email'),
           consent: form.has('consent'),
+          launch_opt_in: form.has('launch'),
           answers,
           revision,
         }),
@@ -102,9 +103,13 @@ export function Registration({ questions, revision, endpoint, button }: Props) {
         {questions.length > 0 && <Questions questions={questions} live />}
         <label className="flex items-start gap-3 text-sm">
           <input className="mt-1" required type="checkbox" name="consent" />I agree to share my
-          name, email and answers with the campaign organizer for this waitlist. Records are
-          scheduled for deletion after 180 days. Contact the organizer for earlier removal. Please
-          omit sensitive information.
+          name, email and answers with the campaign organizer for this waitlist and receive a
+          registration receipt. Records are scheduled for deletion after 180 days. Contact the
+          organizer for earlier removal. Please omit sensitive information.
+        </label>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" name="launch" className="mt-1" />
+          Email me once when this campaign launches (optional). Unsubscribe in your receipt.
         </label>
         {error && <p role="alert">{error}</p>}
         <button className={button} type="submit">

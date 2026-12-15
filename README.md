@@ -1,6 +1,6 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Milestone 07 adds owner lead reporting. Payments remain future work.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Milestone 07 adds owner lead reporting. Milestone 08 queues receipts, launch announcements and password resets. Payments remain future work.
 
 ## Local setup
 
@@ -15,6 +15,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r apps/api/requirements.txt
 python apps/api/manage.py migrate
+docker compose --profile jobs up -d --build worker beat
 python apps/api/manage.py runserver 127.0.0.1:8001
 ```
 
@@ -58,7 +59,11 @@ The React client provides these routes.
 | `/dashboard` | Signed in | Default destination after sign-in. |
 | `/settings` | Signed in | Edit first and last name, change password. |
 
-Local development writes outgoing email to files instead of sending it. Open the newest file in `apps/api/var/emails/` to read welcome messages and password reset links. The directory is ignored by Git.
+Open [Mailpit](http://127.0.0.1:58025) for local email. Use synthetic addresses only. Mailpit captures messages independently of database deletion. Clear it after testing. Keep SMTP on loopback port 51025 and leave relay disabled. Rebuild the jobs profile after backend edits. Use `docker compose --profile jobs down` to stop all services.
+
+Publish a campaign, submit a registration with optional launch permission and check the receipt. Under **Campaign email**, open settings and select a future local time. Refresh status to inspect aggregate results. The countdown does not send mail. See the [API and recovery guide](docs/api/email.md), [decision](docs/decisions/0008-email.md) and [validation record](docs/milestones/08-celery-based-email-workflows.md).
+
+The host uses `CELERY_BROKER_URL` on Redis port 56379 and `CACHE_URL` on an independent Redis port 56380. Compose supplies internal addresses. SMTP uses `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD`. Keep credentials outside Git.
 
 Registration does not sign the caller in, and there is no email verification step yet. Sign in after registering.
 
@@ -68,14 +73,14 @@ These optional environment variables affect authentication. Defaults suit local 
 | --- | --- | --- |
 | `DJANGO_FRONTEND_URL` | `http://127.0.0.1:5173` | Trusted origin used to build links in emails. Never derived from the request `Host`. |
 | `DJANGO_PASSWORD_RESET_TIMEOUT` | `3600` | Reset link lifetime in seconds. |
-| `DJANGO_EMAIL_BACKEND` | file-based backend | Django email backend. |
+| `DJANGO_EMAIL_BACKEND` | SMTP (Mailpit) | Django email backend. |
 | `DJANGO_EMAIL_FILE_PATH` | `apps/api/var/emails` | Output directory for the file-based backend. |
 | `DJANGO_DEFAULT_FROM_EMAIL` | `Waitlify <no-reply@localhost>` | Sender address. |
 | `DJANGO_SECURE_COOKIES` | opposite of `DJANGO_DEBUG` | Marks session and CSRF cookies `Secure`. Must be false for plain HTTP local use. |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Extra origins allowed for unsafe requests. Not needed when the browser uses the Vite proxy. |
 | `DJANGO_NUM_PROXIES` | `0` | Number of trusted reverse proxies in front of Django. Controls which client IP throttles use. |
 
-Endpoints, throttle rates and security behavior are documented in the [authentication API reference](docs/api/authentication.md). Registration is limited to five attempts per hour per IP address, so repeated local testing may return HTTP 429. Throttle counters live in the per-process memory cache and reset when the Django server restarts.
+Endpoints, throttle rates and security behavior are documented in the [authentication API reference](docs/api/authentication.md). Registration is limited to five attempts per hour per IP address, so repeated local testing may return HTTP 429. Redis shares throttle counters across API workers.
 
 ## Campaigns
 
@@ -99,7 +104,7 @@ Owner previews have disabled controls. See the [API](docs/api/questionnaires.md)
 
 Apply all migrations before deploying both clients. **Existing active published links now accept registrations**, even without questions. Unpublish first if necessary. Review the copy, remove sensitive questions and provide an organizer contact in the supporting text. Set a positive capacity under Edit campaign or leave it blank for unlimited places. Open the published URL anonymously, answer required questions, consent and select Join waitlist. The acknowledgement deliberately says nothing about prior submissions.
 
-Schedule `python apps/api/manage.py purge_leads` daily in each deployment. It permanently deletes records aged 180 days and their answers. No scheduler is installed. See the [registration contract and removal procedure](docs/api/registrations.md), [decision](docs/decisions/0006-registration.md), [checks](docs/milestones/06-lead-registration-and-data-protection.md) and [draft article](blog/06-lead-registration-and-data-protection.md).
+Celery Beat schedules the purge daily at 03:00 UTC. Run `python apps/api/manage.py purge_leads` manually after missed runs. It permanently deletes leads aged 180 days with their answers and deliveries. See the [registration contract and removal procedure](docs/api/registrations.md), [decision](docs/decisions/0006-registration.md), [checks](docs/milestones/06-lead-registration-and-data-protection.md) and [draft article](blog/06-lead-registration-and-data-protection.md).
 
 ## Lead dashboard
 

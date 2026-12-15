@@ -118,4 +118,6 @@ class CampaignSerializer(serializers.ModelSerializer):
             )
         if self.instance:
             attrs["public_key"] = self.instance.publication_key(attrs, publish)
+            if not attrs["public_key"]:
+                attrs["notify_at"] = None
         return attrs

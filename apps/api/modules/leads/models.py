@@ -14,6 +14,8 @@ class Lead(models.Model):
     email = models.EmailField()
     consented_at = models.DateTimeField(auto_now_add=True)
     consent_version = models.PositiveSmallIntegerField(default=1)
+    launch_opt_in = models.BooleanField(default=False)
+    unsubscribed_at = models.DateTimeField(null=True)
 
     class Meta:
         indexes = (

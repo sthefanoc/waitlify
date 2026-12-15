@@ -41,6 +41,8 @@ class Campaign(models.Model):
     description = models.TextField(blank=True, max_length=3000)
     status = models.CharField(max_length=12, choices=Status, default=Status.DRAFT)
     launch_date = models.DateField(null=True, blank=True)
+    notify_at = models.DateTimeField(null=True, db_index=True)
+    announced_at = models.DateTimeField(null=True)
     brand = models.CharField(max_length=60, default="Coming soon")
     headline = models.CharField(max_length=140, default="Something new is on the way")
     supporting_text = models.TextField(blank=True, max_length=1000)

@@ -11,6 +11,7 @@ from modules.accounts import services
 from modules.accounts.models import User
 from modules.accounts.serializers import INVALID_RESET_LINK
 from modules.accounts.views import RESET_ACCEPTED
+from modules.notifications.tasks import drain
 
 from .support import (
     ME_URL,
@@ -134,6 +135,8 @@ def test_reset_request_emails_link_to_frontend(browser: Browser, user, settings,
 
     assert response.status_code == 202
     assert response.json() == {"detail": RESET_ACCEPTED}
+    assert not mailoutbox
+    drain()
     assert len(mailoutbox) == 1
     message = mailoutbox[0]
     assert message.to == [user.email]
@@ -169,6 +172,7 @@ def test_reset_flow_sets_password_and_ends_sessions(user, mailoutbox) -> None:
     existing.login(user.email, PASSWORD)
     anonymous = Browser()
     anonymous.post(PASSWORD_RESET_URL, {"email": user.email})
+    drain()
     uid, token = reset_link_parts(mailoutbox[0])
 
     response = _confirm(anonymous, uid, token)

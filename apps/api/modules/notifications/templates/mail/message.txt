@@ -1,0 +1,8 @@
+{% autoescape off %}{{ subject }}
+
+{{ body }}
+{% if link %}
+{{ action }}
+{{ link }}
+{% endif %}
+Waitlify{% endautoescape %}

@@ -155,7 +155,7 @@ Token validation and the password update run in one transaction that holds a `SE
 | `auth_password_reset_email` | 3/hour | SHA-256 of the canonical submitted email |
 | `auth_password_reset_confirm` | 10/hour | Client IP |
 
-Every request that reaches the throttle counts, including successful ones. The client IP comes from `REMOTE_ADDR` unless `DJANGO_NUM_PROXIES` declares trusted proxies, which prevents callers from evading limits by setting `X-Forwarded-For`. Counters use the default per-process memory cache. They are per worker and reset on restart until a shared cache is configured.
+Every request that reaches the throttle counts, including successful ones. The client IP comes from `REMOTE_ADDR` unless `DJANGO_NUM_PROXIES` declares trusted proxies, which prevents callers from evading limits by setting `X-Forwarded-For`. Counters use shared Redis. Tests isolate the cache in memory.
 
 ## Security properties
 
@@ -163,18 +163,18 @@ Every request that reaches the throttle counts, including successful ones. The c
 - **Login CSRF.** Anonymous unsafe requests are CSRF-protected, which DRF's `SessionAuthentication` does not do on its own. This prevents a third-party page from signing a victim into an attacker's account.
 - **Session fixation.** Login rotates the session key and CSRF token.
 - **Revocation.** Password change and reset invalidate other sessions through Django's session hash verification. Logout deletes the server-side session.
-- **Enumeration.** Registration, login and reset responses do not differ for registered and unregistered addresses. Both registration branches hash the password. Email delivery is synchronous, so timing can still differ; moving delivery to a queue is a follow-up.
+- **Enumeration.** Registration, login and reset responses do not differ for registered and unregistered addresses. Both registration branches hash the password. Account registration notices remain synchronous. Password reset requests enqueue a delivery for eligible accounts. Timing can still differ.
 - **Host header injection.** Email links use `DJANGO_FRONTEND_URL`, never the request `Host`.
 - **Reset tokens.** Django's `default_token_generator`, bound to the password hash and last login. Single use holds for concurrent submissions too, because confirmation locks the user row before checking the token.
-- **Logging and data.** Account services never log email addresses, passwords or tokens. Delivery failures log the user UUID and exception class only. Email throttle keys store a digest, not the address.
+- **Logging and data.** Account services never log email addresses, passwords or tokens. Synchronous delivery failures log the user UUID and exception class only. Email throttle keys store a digest, not the address.
 - **Open redirects.** The client accepts a post-login return path only if [redirect.ts](../../apps/web/src/lib/redirect.ts) confirms it is an in-app path. Absolute and protocol-relative URLs, backslashes, control characters and auth pages fall back to `/dashboard`.
 - **Caching.** `csrf/` and `GET me/` send never-cache headers, and the client uses `cache: 'no-store'` on every request.
 
 ## Known limitations
 
 - No email verification. Anyone can register an address they do not control; its owner receives a welcome email.
-- Throttles are per process and lost on restart.
-- Email is sent inside the request.
+- Redis throttle updates are best effort under concurrency.
+- Welcome and duplicate account emails are sent inside the request. Reset email is queued.
 - Expired session rows need a scheduled `clearsessions` job.
 - No multi-factor authentication, social login or account deletion.
 
