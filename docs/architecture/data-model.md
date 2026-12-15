@@ -52,7 +52,7 @@ erDiagram
     uuid campaign_id FK
     string name
     string email "unique within campaign"
-    datetime consented_at
+    datetime consented_at "expiry and campaign timeline indexes"
     smallint consent_version
   }
   ANSWER {
@@ -115,3 +115,5 @@ Campaign migration 0003 adds capacity. Leads migration 0001 indexes consent time
 ## Future constraints
 
  Keep payment attempts with currency and integer minor units separate from signup state. Confirm payment via verified, deduplicated provider events and reconcile out-of-order delivery. Creator subscriptions belong to a separate billing flow. Revisit owner relationships before adding workspace membership. Every relationship to User must use `settings.AUTH_USER_MODEL`.
+
+Leads migration 0002 adds a B-tree on (campaign_id, consented_at, id) for bounded ranges and reversible time ordering with unique ties. The separate consent index still serves purges across campaigns. Answer lookup uses the existing unique (lead_id, question_id) index. Summaries derive from retained rows, with no aggregate table or new deletion dependency.
