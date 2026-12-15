@@ -49,6 +49,7 @@ class SearchFilters(Filters):
 
 
 class LeadRow(s.Serializer):
+    reservation = s.CharField()
     id = s.UUIDField()
     name = s.CharField()
     email = s.EmailField()

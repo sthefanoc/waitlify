@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "modules.health",
     "modules.leads",
     "modules.notifications",
+    "modules.payments",
 ]
 
 MIDDLEWARE = [
@@ -173,4 +174,13 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_BEAT_SCHEDULE = {
     "outbox": {"task": "mail.drain", "schedule": 10.0, "options": {"expires": 30}},
     "retention": {"task": "mail.purge", "schedule": crontab(hour=3, minute=0)},
+}
+
+STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
+LOGGING["loggers"] = {"stripe": {"handlers": [], "propagate": False, "level": 60}}
+CELERY_BEAT_SCHEDULE["payments"] = {
+    "task": "payments.reconcile",
+    "schedule": 30.0,
+    "options": {"expires": 30},
 }

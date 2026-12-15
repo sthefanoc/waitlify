@@ -14,7 +14,7 @@ from django.utils.timezone import now
 from modules.accounts.models import User
 from modules.accounts.services import build_password_reset_link, reset_fingerprint
 from modules.campaigns.models import Campaign, Status
-from modules.leads.models import Lead
+from modules.leads.models import CONFIRMED, Lead
 
 from .models import Delivery
 
@@ -23,6 +23,7 @@ RETENTION = timedelta(days=180)
 
 def audience(campaign):
     return campaign.leads.filter(
+        reservation__in=CONFIRMED,
         consent_version=2,
         launch_opt_in=True,
         unsubscribed_at=None,
@@ -41,7 +42,11 @@ def expand():
     if not campaign:
         return False
     if campaign.status == Status.ACTIVE and campaign.public_key:
-        recipients = audience(campaign).filter(consented_at__lte=campaign.notify_at)
+        recipients = (
+            audience(campaign)
+            .filter(consented_at__lte=campaign.notify_at)
+            .exclude(paid_at__gt=campaign.notify_at)
+        )
         Delivery.objects.bulk_create(
             [Delivery(kind="launch", lead_id=pk) for pk in recipients.values_list("pk", flat=True)],
             batch_size=500,
@@ -77,6 +82,7 @@ def compose(job):
                 pk=job.lead_id,
                 campaign__status=Status.ACTIVE,
                 campaign__public_key__isnull=False,
+                reservation__in=CONFIRMED,
                 consent_version=2,
                 consented_at__gt=now() - RETENTION,
             )

@@ -1,8 +1,12 @@
-from django.db import transaction
+import hashlib
+
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
 from modules.campaigns.models import Campaign, Status
+from modules.payments.models import Connection, Payment
+from modules.payments.serializers import Quote
 from modules.questionnaires.models import TEXT
 from modules.questionnaires.services import snapshot
 
@@ -59,7 +63,19 @@ def validated_answers(questions, answers):
 
 
 @transaction.atomic
-def register(slug, public_key, *, name, email, revision, answers, consent, launch_opt_in=False):
+def register(
+    slug,
+    public_key,
+    *,
+    name,
+    email,
+    revision,
+    answers,
+    consent,
+    launch_opt_in=False,
+    price=None,
+    token=None,
+):
     if consent is not True:
         raise ValidationError("Consent required.")
     campaign = get_object_or_404(
@@ -72,6 +88,26 @@ def register(slug, public_key, *, name, email, revision, answers, consent, launc
     if revision != current["revision"]:
         return "stale"
     rows = validated_answers(current["questions"], answers)
+    actual = Quote(campaign.price).data if hasattr(campaign, "price") else None
+    if price != actual or bool(price) != bool(token):
+        return "stale"
+    if price:
+        connection = Connection.objects.filter(owner_id=campaign.owner_id, ready=True).first()
+        if not connection:
+            return "unavailable"
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        existing = Payment.objects.filter(digest=digest).first()
+        if existing:
+            if (
+                existing.campaign_ref == campaign.pk
+                and existing.state == "pending"
+                and existing.lead
+                and existing.lead.email == email
+            ):
+                return existing
+            return "unavailable"
+        if campaign.leads.filter(email=email).exists():
+            return "unavailable"
     if campaign.capacity is not None and campaign.leads.count() >= campaign.capacity:
         return "full"
     lead, created = campaign.leads.get_or_create(
@@ -81,5 +117,21 @@ def register(slug, public_key, *, name, email, revision, answers, consent, launc
         for row in rows:
             row.lead = lead
         Answer.objects.bulk_create(rows)
+        if price:
+            lead.reservation = "pending"
+            lead.save(update_fields=["reservation"])
+            try:
+                return Payment.objects.create(
+                    lead=lead,
+                    campaign_ref=campaign.pk,
+                    account=connection.account,
+                    return_path=campaign.public_path,
+                    digest=digest,
+                    **actual,
+                )
+            except IntegrityError:
+                # A concurrent submission can claim this token on a different campaign.
+                transaction.set_rollback(True)
+                return "unavailable"
         lead.delivery_set.create(kind="confirmation")
     return "accepted"

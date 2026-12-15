@@ -134,3 +134,32 @@ This is the successful path. A changed document or exhausted capacity ends the r
 The campaign panel requests analytics and the first page independently on expansion. A page contains identity and time only. Opening a row requests history. Closing the panel unmounts the views and cancels outstanding reads. The CSV action posts applied filters with CSRF and downloads a private attachment. Use synchronous WSGI for streaming and disable proxy buffering on this path. No background jobs, additional data stores or tracking calls are involved.
 
 See [ADR 0007](../decisions/0007-lead-reporting.md) and the [owner endpoints](../api/leads.md).
+
+## Paid reservation boundary
+
+The free registration sequence above remains the default. The [payment service](../../apps/api/modules/payments/) uses PostgreSQL for both recovery scheduling and deduplication. Redis carries periodic work. See [ADR 0009](../decisions/0009-stripe-connect.md).
+
+```mermaid
+sequenceDiagram
+  participant V as Visitor
+  participant A as Django
+  participant D as PostgreSQL
+  participant S as Stripe Connect
+  participant W as Celery
+  V->>A: Registration, displayed quote and random token
+  A->>D: Lock campaign, commit pending lead, answers and attempt
+  A->>S: Account scoped Checkout with stable request key
+  A->>D: Save session reference
+  A-->>V: Hosted URL or pending
+  V->>S: Hosted card checkout
+  S-->>V: Return to public page
+  S->>A: Signed connected account event
+  A->>D: Deduplicate and move reconciliation forward
+  W->>D: Lease due attempt
+  W->>S: Retrieve session, intent and charge
+  W->>D: Check revision and atomically apply result plus eligible receipt
+  V->>A: Query by private token
+  A-->>V: Current reservation state
+```
+
+The browser can also request reconciliation when resuming. No card entry or webhook body goes through Redis. Reports aggregate free and verified paid rows by consent day. The owner list includes held and suspended rows, so list totals can exceed analytics. A launch additionally requires payment by the scheduled cutoff.

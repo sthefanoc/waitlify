@@ -10,6 +10,9 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from modules.accounts.managers import canonicalize_email
+from modules.payments.models import Payment
+from modules.payments.serializers import Quote
+from modules.payments.tasks import refresh
 from modules.questionnaires.models import LIMIT
 from modules.questionnaires.serializers import Plain, Strict
 
@@ -56,6 +59,8 @@ class LaunchOptIn(s.JSONField):
 
 
 class RegistrationData(Strict):
+    price = Quote(required=False)
+    token = s.RegexField(r"^[a-f0-9]{64}$", required=False)
     launch_opt_in = LaunchOptIn(default=False)
 
     def validate_launch_opt_in(self, value):
@@ -81,6 +86,10 @@ class RegistrationData(Strict):
         return value
 
 
+class CheckoutResult(s.Serializer):
+    url = s.URLField(allow_null=True)
+
+
 class Result(s.Serializer):
     detail = s.CharField()
 
@@ -101,10 +110,11 @@ class Registration(APIView):
             "First valid submission wins by campaign and trimmed lowercase email."
         ),
         responses={
+            201: CheckoutResult,
             202: OpenApiResponse(Result, description="accepted, including retries"),
             400: OpenApiResponse(Result, description="Invalid registration or JSON"),
             404: OpenApiResponse(Result, description="Publication unavailable"),
-            409: OpenApiResponse(Result, description="stale or full, including retries"),
+            409: OpenApiResponse(Result, description="stale, unavailable or full"),
             413: OpenApiResponse(Result, description="Payload too large"),
             415: OpenApiResponse(Result, description="JSON required"),
             429: OpenApiResponse(Result, description="Throttled. See Retry-After."),
@@ -119,4 +129,6 @@ class Registration(APIView):
             result = register(slug, public_key, **data.validated_data)
         except (ParseError, ValidationError, ValueError, RecursionError):
             return Response({"detail": "Check name, email, consent and answers."}, status=400)
+        if isinstance(result, Payment):
+            return Response({"url": refresh(result)}, status=201)
         return Response({"detail": result}, status=202 if result == "accepted" else 409)

@@ -37,3 +37,9 @@ six==1.17.0
 tzlocal==5.4.5
 vine==5.1.0
 wcwidth==0.9.6
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+requests==2.34.2
+stripe==17.1.0
+urllib3==2.8.1

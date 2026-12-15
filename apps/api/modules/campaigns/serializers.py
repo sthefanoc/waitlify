@@ -3,6 +3,7 @@ from datetime import date
 from django.utils.text import slugify
 from rest_framework import serializers
 
+from modules.payments.serializers import Quote
 from modules.questionnaires.serializers import OwnerQuestion
 from modules.questionnaires.services import snapshot
 
@@ -12,13 +13,14 @@ PAGE_FIELDS = ("brand", "headline", "supporting_text", "cta", "theme", "centered
 
 
 class PublicPageSerializer(serializers.ModelSerializer):
+    price = Quote(required=False)
     questions = OwnerQuestion(many=True, read_only=True)
     revision = serializers.CharField(read_only=True)
     launch_date = serializers.SerializerMethodField()
 
     class Meta:
         model = Campaign
-        fields = (*PAGE_FIELDS, "launch_date", "questions", "revision")
+        fields = (*PAGE_FIELDS, "launch_date", "questions", "revision", "price")
         read_only_fields = fields
 
     def to_representation(self, obj):
@@ -35,6 +37,7 @@ class PublicPageSerializer(serializers.ModelSerializer):
             **{key: getattr(obj, key) for key in PAGE_FIELDS},
             "launch_date": self.get_launch_date(obj),
             **snapshot(rows),
+            **({"price": Quote(obj.price).data} if hasattr(obj, "price") else {}),
         }
 
     def get_launch_date(self, obj) -> date | None:
