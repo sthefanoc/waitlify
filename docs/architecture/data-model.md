@@ -1,6 +1,6 @@
 # Identity and proposed relationships
 
-User, Campaign, Question, Lead, Delivery and Answer are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
+User, Campaign, Question, Lead, Delivery, Answer, Connection, Price, Payment and Event are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
 
 ```mermaid
 erDiagram
@@ -49,7 +49,44 @@ erDiagram
     jsonb options
     smallint max_length "nullable"
   }
+  CONNECTION {
+    bigint id PK
+    uuid owner_id FK, UK
+    string account UK
+    boolean ready
+    datetime checked
+  }
+  PRICE {
+    bigint id PK
+    uuid campaign_id FK, UK
+    int amount
+    string currency
+  }
+  PAYMENT {
+    uuid id PK
+    uuid lead_id FK "nullable"
+    uuid campaign_ref
+    string account
+    string digest UK
+    string session UK
+    string intent UK
+    string state
+    int amount
+    string currency
+    string return_path
+    datetime created
+    datetime due
+    int revision
+  }
+  EVENT {
+    string id PK
+    datetime received
+  }
+  USER ||--o| CONNECTION : links
+  CAMPAIGN ||--o| PRICE : offers
   LEAD {
+    string reservation
+    datetime paid_at
     uuid id PK
     uuid campaign_id FK
     string name
@@ -90,7 +127,7 @@ erDiagram
   CAMPAIGN ||--o{ QUESTION : defines
   CAMPAIGN ||--o{ LEAD : collects
   LEAD ||--o{ ANSWER : gives
-  LEAD ||--o{ PAYMENT : attempts
+  LEAD o|--o{ PAYMENT : attempts
 ```
 
 ## User identity
@@ -129,8 +166,8 @@ Password reset tokens are not stored. Django derives them from the user id, pass
 
 Campaign migration 0003 adds capacity. Leads migration 0001 indexes consent time for expiry and enforces canonical email, unique campaign/email and unique lead/question pairs. Answer ownership follows its lead. The service copies definitions from that campaign under lock. PostgreSQL checks snapshot identity against the historical UUID. There is no live question foreign key. Deleting a question leaves history intact, while Django cascades lead deletion to its answers. See [ADR 0006](../decisions/0006-registration.md).
 
-## Future constraints
+## Reservations and retention
 
- Keep payment attempts with currency and integer minor units separate from signup state. Confirm payment via verified, deduplicated provider events and reconcile out-of-order delivery. Creator subscriptions belong to a separate billing flow. Revisit owner relationships before adding workspace membership. Every relationship to User must use `settings.AUTH_USER_MODEL`.
+Leads 0004 backfills free reservations. Payments 0001 constrains price and attempt minor units independently. The campaign reference is a snapshot. Lead removal sets the financial link to null. A retry after expiry creates a new lead and attempt. Event IDs are independent deduplication records. See [ADR 0009](../decisions/0009-stripe-connect.md). Creator subscriptions belong to a separate billing flow. Revisit owner relationships before adding workspace membership. Every relationship to User must use `settings.AUTH_USER_MODEL`.
 
 Leads migration 0002 adds a B-tree on (campaign_id, consented_at, id) for bounded ranges and reversible time ordering with unique ties. The separate consent index still serves purges across campaigns. Answer lookup uses the existing unique (lead_id, question_id) index. Summaries derive from retained rows, with no aggregate table or new deletion dependency.

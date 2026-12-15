@@ -1,6 +1,6 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Milestone 07 adds owner lead reporting. Milestone 08 queues receipts, launch announcements and password resets. Payments remain future work.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Milestone 07 adds owner lead reporting. Milestone 08 queues receipts, launch announcements and password resets. Milestone 09 adds optional test-mode Stripe Connect reservations.
 
 ## Local setup
 
@@ -113,6 +113,12 @@ Run migrations and restart the API after upgrading. Open a campaign and expand *
 CSV files contain personal data. Restrict access, use them only for the agreed waitlist purpose and remove copies when registrations expire or are removed. The database purge cannot recall downloads.
 
 See the [API](docs/api/leads.md), [decision](docs/decisions/0007-lead-reporting.md), [acceptance checks](docs/milestones/07-lead-dashboard-export-and-analytics.md) and [article](blog/07-lead-dashboard-export-and-analytics.md).
+
+## Paid reservations
+
+Campaigns start free. Install the updated requirements, migrate and rebuild worker and beat using the setup above. Use only a Stripe sandbox configured for Connect. Set `STRIPE_SECRET_KEY` to a test secret in the ignored root .env and `STRIPE_WEBHOOK_SECRET` to the signing secret for connected account events. Keep both out of Vite. Restart Django and recreate the jobs after configuration changes. Empty values disable Stripe.
+
+With an authorized sandbox and Stripe CLI, run `stripe listen --forward-connect-to http://127.0.0.1:8001/api/stripe/webhook/` and use the listener's signing secret for local development. Use the exact frontend origin configured in `DJANGO_FRONTEND_URL`. Under Reservations, open payment settings, complete hosted onboarding, return to the campaign and refresh. Choose a test price. Register in the same browser tab through the public link, then check payment status. Use only test data and Mailpit. Check the [contract and recovery guide](docs/api/payments.md), [architecture decision](docs/decisions/0009-stripe-connect.md) and [verification record](docs/milestones/09-stripe-connect-and-payment-processing.md) before testing.
 
 ## Checks
 
