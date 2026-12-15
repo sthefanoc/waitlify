@@ -14,5 +14,31 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:56379:6379"]
+  cache:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:56380:6379"]
+  mailpit:
+    image: axllent/mailpit:v1.27
+    environment:
+      MP_QUIET: "true"
+    ports: ["127.0.0.1:51025:1025", "127.0.0.1:58025:8025"]
+  worker: &worker
+    profiles: [jobs]
+    build: apps/api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://waitlify:${POSTGRES_PASSWORD}@db:5432/waitlify
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CACHE_URL: redis://cache:6379/0
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: 1025
+    depends_on: [db, redis, cache, mailpit]
+    command: celery -A config worker -c 2
+  beat:
+    <<: *worker
+    command: celery -A config beat -s /tmp/schedule
 volumes:
   pgdata:

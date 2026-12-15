@@ -1,3 +1,4 @@
+import { Unsubscribe } from './features/campaigns/Email';
 import { PublicPage } from './features/campaigns/PublicPage';
 import { CampaignList, CampaignPage, CampaignForm } from './features/campaigns/pages';
 import type { RouteObject } from 'react-router';
@@ -18,6 +19,7 @@ import { SettingsPage } from './pages/SettingsPage';
  * register. Everything under `RequireAuth` needs a restored session.
  */
 export const routes: RouteObject[] = [
+  { path: 'unsubscribe', element: <Unsubscribe /> },
   { path: 'p/:slug/:key', element: <PublicPage /> },
   {
     element: <RootLayout />,

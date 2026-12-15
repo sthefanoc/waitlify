@@ -59,7 +59,7 @@ def validated_answers(questions, answers):
 
 
 @transaction.atomic
-def register(slug, public_key, *, name, email, revision, answers, consent):
+def register(slug, public_key, *, name, email, revision, answers, consent, launch_opt_in=False):
     if consent is not True:
         raise ValidationError("Consent required.")
     campaign = get_object_or_404(
@@ -74,9 +74,12 @@ def register(slug, public_key, *, name, email, revision, answers, consent):
     rows = validated_answers(current["questions"], answers)
     if campaign.capacity is not None and campaign.leads.count() >= campaign.capacity:
         return "full"
-    lead, created = campaign.leads.get_or_create(email=email, defaults={"name": name})
+    lead, created = campaign.leads.get_or_create(
+        email=email, defaults={"name": name, "launch_opt_in": launch_opt_in, "consent_version": 2}
+    )
     if created:
         for row in rows:
             row.lead = lead
         Answer.objects.bulk_create(rows)
+        lead.delivery_set.create(kind="confirmation")
     return "accepted"

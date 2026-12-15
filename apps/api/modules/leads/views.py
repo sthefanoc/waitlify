@@ -50,7 +50,19 @@ class Consent(s.JSONField):
     pass
 
 
+@extend_schema_field({"type": "boolean"})
+class LaunchOptIn(s.JSONField):
+    pass
+
+
 class RegistrationData(Strict):
+    launch_opt_in = LaunchOptIn(default=False)
+
+    def validate_launch_opt_in(self, value):
+        if type(value) is not bool:
+            raise ValidationError("Expected boolean.")
+        return value
+
     name = Plain(max_length=120)
     email = s.EmailField(max_length=254)
     consent = Consent(help_text="Must be literal true for waitlist processing.")
@@ -83,7 +95,7 @@ class Registration(APIView):
     @extend_schema(
         request=RegistrationData,
         description=(
-            "Anonymous JSON up to 256 KiB, 20 requests/min per IP per worker. "
+            "Anonymous JSON up to 256 KiB, 20 requests/min per IP. "
             "Send current revision and question UUIDs. Omit unanswered optional questions. "
             "Use bounded text, exact option strings, distinct option lists or JSON booleans. "
             "First valid submission wins by campaign and trimmed lowercase email."

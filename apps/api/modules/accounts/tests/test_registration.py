@@ -165,8 +165,8 @@ def test_existing_account_notice_failure_is_logged_and_response_unchanged(
 
 
 @pytest.mark.django_db
-def test_reset_delivery_failure_is_logged_and_response_unchanged(
-    browser: Browser, user, failing_mail, caplog
+def test_reset_delivery_failure_is_private_and_response_unchanged(
+    browser: Browser, user, monkeypatch, caplog
 ) -> None:
     caplog.set_level(logging.ERROR, logger=SERVICES_LOGGER)
 
@@ -174,7 +174,13 @@ def test_reset_delivery_failure_is_logged_and_response_unchanged(
 
     assert response.status_code == 202
     assert response.json() == {"detail": RESET_ACCEPTED}
-    [record] = _delivery_failures(caplog)
-    _assert_logged_without_personal_data(record, user)
+    from modules.notifications.tasks import Delivery, drain
+
+    def fail(self):
+        raise TimeoutError(user.email)
+
+    monkeypatch.setattr("django.core.mail.EmailMultiAlternatives.send", fail)
+    drain()
+    assert Delivery.objects.get().state == "unknown"
     assert user.email not in caplog.text
     assert "/reset-password/" not in caplog.text

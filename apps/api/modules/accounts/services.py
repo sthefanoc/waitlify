@@ -13,8 +13,11 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
+from django.utils.crypto import salted_hmac
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+
+from modules.notifications.models import Delivery
 
 from .managers import canonicalize_email
 from .models import User
@@ -88,19 +91,16 @@ def request_password_reset(*, email: str) -> None:
     the request Host header.
     """
     email = canonicalize_email(email)
-    hours = max(1, settings.PASSWORD_RESET_TIMEOUT // 3600)
+
     for user in PasswordResetForm().get_users(email):
-        _deliver(
-            subject="Reset your Waitlify password",
-            body=(
-                "We received a request to reset the password for your Waitlify account.\n\n"
-                f"Open this link to choose a new password:\n{build_password_reset_link(user)}\n\n"
-                f"The link expires in {hours} hour(s) and can be used once.\n\n"
-                "If you did not request this, you can ignore this message."
-            ),
-            recipient=user.email,
-            user_id=user.pk,
-        )
+        Delivery.objects.create(kind="reset", user=user, fingerprint=reset_fingerprint(user))
+
+
+def reset_fingerprint(user):
+
+    return salted_hmac(
+        "reset-request", f"{user.email}:{user.password}:{user.last_login}", algorithm="sha256"
+    ).hexdigest()
 
 
 class InvalidPasswordResetLink(Exception):

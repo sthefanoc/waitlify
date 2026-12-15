@@ -7,6 +7,7 @@ repository-root ``.env`` file. Required: ``DJANGO_SECRET_KEY`` and ``DATABASE_UR
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent.parent
@@ -38,6 +39,7 @@ INSTALLED_APPS = [
     "modules.questionnaires",
     "modules.health",
     "modules.leads",
+    "modules.notifications",
 ]
 
 MIDDLEWARE = [
@@ -107,10 +109,8 @@ FRONTEND_URL = env("DJANGO_FRONTEND_URL", default="http://127.0.0.1:5173")
 
 PASSWORD_RESET_TIMEOUT = env.int("DJANGO_PASSWORD_RESET_TIMEOUT", default=60 * 60)
 
-# Local development writes each outgoing email to a file instead of sending it.
-EMAIL_BACKEND = env(
-    "DJANGO_EMAIL_BACKEND", default="django.core.mail.backends.filebased.EmailBackend"
-)
+# Local SMTP terminates at Mailpit.
+EMAIL_BACKEND = env("DJANGO_EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")
 EMAIL_FILE_PATH = env("DJANGO_EMAIL_FILE_PATH", default=str(BASE_DIR / "var" / "emails"))
 DEFAULT_FROM_EMAIL = env("DJANGO_DEFAULT_FROM_EMAIL", default="Waitlify <no-reply@localhost>")
 
@@ -153,4 +153,24 @@ LOGGING = {
     "formatters": {"json": {"()": "config.logging.JsonFormatter"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"}},
     "root": {"handlers": ["console"], "level": env("DJANGO_LOG_LEVEL", default="INFO")},
+}
+
+EMAIL_HOST = env("EMAIL_HOST", default="127.0.0.1")
+EMAIL_PORT = env.int("EMAIL_PORT", default=51025)
+EMAIL_TIMEOUT = 5
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("CACHE_URL", default="redis://127.0.0.1:56380/0"),
+    }
+}
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:56379/0")
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_BEAT_SCHEDULE = {
+    "outbox": {"task": "mail.drain", "schedule": 10.0, "options": {"expires": 30}},
+    "retention": {"task": "mail.purge", "schedule": crontab(hour=3, minute=0)},
 }

@@ -1,3 +1,4 @@
+import { Email } from './Email';
 import { Leads } from './Leads';
 import { Builder } from './Builder';
 import { PageEditor } from './PageEditor';
@@ -395,6 +396,7 @@ function RecordPage({ id, edit }: { id: string; edit: boolean }) {
       {item && (
         <>
           {' '}
+          <Email key={'email-' + item.id} id={item.id} />
           <Leads key={'leads-' + item.id} id={item.id} />
           <Builder key={item.id} item={item} />
           <PageEditor
