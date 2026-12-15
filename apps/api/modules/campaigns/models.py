@@ -104,3 +104,44 @@ class Campaign(models.Model):
         ):
             return uuid.uuid4()
         return self.public_key
+
+
+class ManagedName(models.Model):
+    """Retain issued names even after deletion so bookmarked links never change tenants."""
+
+    hostname = models.CharField(max_length=253, primary_key=True)
+
+    def __str__(self):
+        return self.hostname
+
+
+class CampaignDomain(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name="domains")
+    hostname = models.CharField(max_length=253)
+    kind = models.CharField(max_length=8, choices=[("managed", "Managed"), ("custom", "Custom")])
+    proof = models.UUIDField(default=uuid.uuid4)
+    expires = models.DateTimeField(null=True)
+    verified = models.BooleanField(default=False)
+    check_at = models.DateTimeField(null=True, db_index=True)
+    error = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(fields=["campaign", "kind"], name="one_domain_per_kind"),
+            models.UniqueConstraint(
+                fields=["hostname"], condition=models.Q(verified=True), name="one_verified_host"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(hostname=models.functions.Lower("hostname")),
+                name="lowercase_domain",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind="managed", verified=True, expires=None)
+                | models.Q(kind="custom", expires__isnull=False),
+                name="valid_domain_lease",
+            ),
+        )
+
+    def __str__(self):
+        return self.hostname

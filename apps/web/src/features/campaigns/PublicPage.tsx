@@ -64,7 +64,15 @@ function Countdown({ date }: { date: string }) {
   );
 }
 
-export function Canvas({ page, url }: { page: Page; url?: string }) {
+export function Canvas({
+  page,
+  url,
+  alias,
+}: {
+  page: Page;
+  url?: string;
+  alias?: boolean | undefined;
+}) {
   const [surface, accent] = themes[page.theme];
   const Heading = url ? 'h1' : 'h3';
   const button =
@@ -92,7 +100,14 @@ export function Canvas({ page, url }: { page: Page; url?: string }) {
         </Heading>
         <p className="text-lg leading-relaxed whitespace-pre-wrap">{page.supporting_text}</p>
         {page.show_countdown && page.launch_date && <Countdown date={page.launch_date} />}
-        {url && page.revision ? (
+        {alias && page.price ? (
+          <a
+            className={button + ' inline-block'}
+            href={document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href}
+          >
+            Continue to Waitlify to reserve
+          </a>
+        ) : url && page.revision ? (
           <Registration
             price={page.price}
             questions={page.questions ?? []}
@@ -104,7 +119,7 @@ export function Canvas({ page, url }: { page: Page; url?: string }) {
           <Questions questions={page.questions} />
         ) : null}
         {url ? (
-          <CopyLink url={url} label={page.cta} style={button} />
+          <CopyLink url={alias ? location.origin + '/' : url} label={page.cta} style={button} />
         ) : (
           <button disabled className={button}>
             {page.cta}
@@ -119,7 +134,15 @@ export function PublicPage() {
   const { slug = '', key = '' } = useParams();
   return <Published key={slug + '/' + key} slug={slug} token={key} />;
 }
-function Published({ slug, token }: { slug: string; token: string }) {
+export function Published({
+  slug,
+  token,
+  alias,
+}: {
+  slug: string;
+  token: string;
+  alias?: boolean;
+}) {
   const [page, set] = useState<Page>();
   const [error, fail] = useState('');
   usePageTitle(page?.headline ?? 'Campaign');
@@ -156,7 +179,7 @@ function Published({ slug, token }: { slug: string; token: string }) {
   return (
     <main>
       {page ? (
-        <Canvas page={page} url={location.origin + '/p/' + slug + '/' + token} />
+        <Canvas alias={alias} page={page} url={location.origin + '/p/' + slug + '/' + token} />
       ) : (
         <div className="mx-auto max-w-xl p-10">
           {error ? (

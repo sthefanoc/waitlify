@@ -1,10 +1,12 @@
 import hashlib
 
 from django.db import IntegrityError, transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
 from modules.campaigns.models import Campaign, Status
+from modules.campaigns.routing import live
 from modules.payments.models import Connection, Payment
 from modules.payments.serializers import Quote
 from modules.questionnaires.models import TEXT
@@ -75,6 +77,7 @@ def register(
     launch_opt_in=False,
     price=None,
     token=None,
+    domain_id=None,
 ):
     if consent is not True:
         raise ValidationError("Consent required.")
@@ -84,6 +87,12 @@ def register(
         public_key=public_key,
         status=Status.ACTIVE,
     )
+    if domain_id:
+        mapping = get_object_or_404(
+            campaign.domains.select_for_update(), pk=domain_id, verified=True
+        )
+        if not live(mapping):
+            raise Http404
     current = snapshot(campaign.questions.all())
     if revision != current["revision"]:
         return "stale"

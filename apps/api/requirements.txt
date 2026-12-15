@@ -43,3 +43,4 @@ idna==3.22
 requests==2.34.2
 stripe==17.1.0
 urllib3==2.8.1
+dnspython==2.8.0

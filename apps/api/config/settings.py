@@ -45,6 +45,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "modules.campaigns.routing.PublicHosts",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -189,3 +190,7 @@ CELERY_BEAT_SCHEDULE["payments"] = {
 BILLING_PRICE_ID = env("BILLING_PRICE_ID", default="")
 BILLING_WEBHOOK_SECRET = env("BILLING_WEBHOOK_SECRET", default="")
 CELERY_BEAT_SCHEDULE["billing"] = {"task": "billing.scan", "schedule": 900}
+
+CAMPAIGN_ZONE = env("CAMPAIGN_ZONE", default="pages.localhost").lower()
+CAMPAIGN_BUILD = BASE_DIR.parent / "web" / "dist"
+CELERY_BEAT_SCHEDULE["domains"] = {"task": "domains.scan", "schedule": 300}
