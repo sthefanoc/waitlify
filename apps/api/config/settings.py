@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "modules.leads",
     "modules.notifications",
     "modules.payments",
+    "modules.billing",
 ]
 
 MIDDLEWARE = [
@@ -184,3 +185,7 @@ CELERY_BEAT_SCHEDULE["payments"] = {
     "schedule": 30.0,
     "options": {"expires": 30},
 }
+
+BILLING_PRICE_ID = env("BILLING_PRICE_ID", default="")
+BILLING_WEBHOOK_SECRET = env("BILLING_WEBHOOK_SECRET", default="")
+CELERY_BEAT_SCHEDULE["billing"] = {"task": "billing.scan", "schedule": 900}

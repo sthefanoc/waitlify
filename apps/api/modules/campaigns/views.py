@@ -53,6 +53,17 @@ class OwnedCampaigns(generics.GenericAPIView):
     def save_campaign(self, serializer, **kwargs):
         try:
             with transaction.atomic():
+                if (
+                    serializer.instance
+                    and serializer.instance.status != Status.ACTIVE
+                    and serializer.validated_data.get("status") == Status.ACTIVE
+                ):
+                    from modules.billing.policy import available
+
+                    if not available(self.request.user.pk, "active"):
+                        raise serializers.ValidationError(
+                            {"status": "Limit reached. Pause a campaign or check billing."}
+                        )
                 serializer.save(**kwargs)
         except IntegrityError as exc:
             # PostgreSQL resolves races between concurrent claims of a slug.
