@@ -1,6 +1,6 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Milestone 07 adds owner lead reporting. Milestone 08 queues receipts, launch announcements and password resets. Milestone 09 adds optional test-mode Stripe Connect reservations.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Milestone 07 adds owner lead reporting. Milestone 08 queues receipts, launch announcements and password resets. Milestone 09 adds optional test-mode Stripe Connect reservations. Milestone 10 adds account-wide quotas and sandbox Stripe Billing.
 
 ## Local setup
 
@@ -162,3 +162,15 @@ pytest-django creates a separate test database. Use a local role allowed to crea
 MIT is recommended for straightforward reuse with attribution. The owner has yet to approve a license. Public visibility alone does not grant an open-source license.
 
 Browse [Swagger UI](http://127.0.0.1:8001/api/docs/) or download the [OpenAPI schema](http://127.0.0.1:8001/api/schema/). Django reads the root environment file with django-environ. The template enables local debug mode. Keep debug disabled and supply independent credentials outside local development. React uses strict TypeScript and Tailwind via Vite. Django defaults to authenticated session access. Public campaign reads and registration, health, documentation and the public authentication endpoints are explicit exceptions.
+
+## Creator billing sandbox
+
+Run migrations and rebuild worker and beat as above. Open Campaigns → Plans and billing. Existing accounts start on Free without any Stripe setup. Free includes two active campaigns and 500 retained leads. Pro costs US$19 monthly for 25 active campaigns and 25,000 retained leads. Both include all other tools, including Connect reservations. Existing rows survive a downgrade.
+
+For hosted tests use an existing sandbox only. Set STRIPE_SECRET_KEY to a test key and BILLING_PRICE_ID to a licensed USD 19 monthly recurring price. Configure the default Customer Portal for payment updates, invoice payment and cancellation at period end. Disable price and quantity changes. Use test cards only and disable outbound email. Forward platform events separately from connected events.
+
+~~~sh
+stripe listen --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed --forward-to http://127.0.0.1:8001/api/billing/webhook/
+~~~
+
+Put this listener's signing secret in BILLING_WEBHOOK_SECRET locally. Keep STRIPE_WEBHOOK_SECRET for Connect. Restart API and jobs. Refresh usage after delivery. See the [contract](docs/api/billing.md), [decision](docs/decisions/0010-billing.md) and [verification checklist](docs/milestones/10-subscription-plans-and-feature-quotas.md).

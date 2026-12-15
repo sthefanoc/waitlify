@@ -163,3 +163,24 @@ sequenceDiagram
 ```
 
 The browser can also request reconciliation when resuming. No card entry or webhook body goes through Redis. Reports aggregate free and verified paid rows by consent day. The owner list includes held and suspended rows, so list totals can exceed analytics. A launch additionally requires payment by the scheduled cutoff.
+
+## Creator subscriptions
+
+~~~mermaid
+flowchart LR
+  Dashboard -->|session and CSRF| Billing
+  Billing -->|platform customer| Stripe[Stripe Billing]
+  Stripe -->|signed event| Hook
+  Hook --> Redis
+  Beat --> Redis
+  Redis --> Worker
+  Worker -->|read current subscriptions| Stripe
+  Worker --> Snapshot[(Subscription)]
+  Activation --> Policy
+  Registration --> Policy
+  Policy --> Snapshot
+  Policy --> Usage[(Campaigns and leads)]
+  Registration -->|admitted paid attempt| Connect
+~~~
+
+Billing never uses connected account headers or writes reservation outcomes. A signed notice queues a fresh read. Every fifteen minutes the scanner schedules each mapped owner independently. The subscription lock serializes provider reads with changes to local grants. Quota writes lock the affected campaign, then the owner, then any subscription. Dashboard counts are advisory. See [ADR 0010](../decisions/0010-billing.md).

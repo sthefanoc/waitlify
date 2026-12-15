@@ -110,6 +110,10 @@ def register(
             return "unavailable"
     if campaign.capacity is not None and campaign.leads.count() >= campaign.capacity:
         return "full"
+    from modules.billing.policy import available
+
+    if not available(campaign.owner_id, "leads"):
+        return "full"
     lead, created = campaign.leads.get_or_create(
         email=email, defaults={"name": name, "launch_opt_in": launch_opt_in, "consent_version": 2}
     )

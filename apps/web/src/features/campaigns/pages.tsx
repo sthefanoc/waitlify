@@ -1,3 +1,4 @@
+import { Billing } from './Billing';
 import { Payments } from './Payments';
 import { Email } from './Email';
 import { Leads } from './Leads';
@@ -97,6 +98,7 @@ function FilteredList() {
           New campaign
         </Link>
       </div>
+      <Billing />
       <form
         key={query}
         className="flex flex-wrap items-end gap-3 text-sm font-medium"

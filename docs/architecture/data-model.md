@@ -1,6 +1,6 @@
 # Identity and proposed relationships
 
-User, Campaign, Question, Lead, Delivery, Answer, Connection, Price, Payment and Event are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
+User, Campaign, Question, Lead, Delivery, Answer, Connection, Price, Payment, Event, Subscription and billing Receipt are implemented. Django supplies session, group and permission tables. The other entities below describe future ownership and cardinality, subject to review before migration.
 
 ```mermaid
 erDiagram
@@ -123,7 +123,22 @@ erDiagram
   }
   USER ||--o{ SESSION : "authenticates (no foreign key)"
   USER ||--o{ CAMPAIGN : owns
-  USER ||--o{ SUBSCRIPTION : holds
+  USER ||--o| SUBSCRIPTION : holds
+  SUBSCRIPTION {
+    uuid owner_id PK,FK
+    string customer UK
+    string subscription UK
+    string status
+    datetime ends
+    datetime grace
+    boolean cancel
+    uuid attempt
+    string session
+  }
+  BILLING_RECEIPT {
+    string event PK
+    datetime received
+  }
   CAMPAIGN ||--o{ QUESTION : defines
   CAMPAIGN ||--o{ LEAD : collects
   LEAD ||--o{ ANSWER : gives
@@ -171,3 +186,5 @@ Campaign migration 0003 adds capacity. Leads migration 0001 indexes consent time
 Leads 0004 backfills free reservations. Payments 0001 constrains price and attempt minor units independently. The campaign reference is a snapshot. Lead removal sets the financial link to null. A retry after expiry creates a new lead and attempt. Event IDs are independent deduplication records. See [ADR 0009](../decisions/0009-stripe-connect.md). Creator subscriptions belong to a separate billing flow. Revisit owner relationships before adding workspace membership. Every relationship to User must use `settings.AUTH_USER_MODEL`.
 
 Leads migration 0002 adds a B-tree on (campaign_id, consented_at, id) for bounded ranges and reversible time ordering with unique ties. The separate consent index still serves purges across campaigns. Answer lookup uses the existing unique (lead_id, question_id) index. Summaries derive from retained rows, with no aggregate table or new deletion dependency.
+
+Billing 0001 creates an optional owner snapshot and independent deduplication receipts. Null provider IDs allow many Free owners. The snapshot and version-controlled limits determine effective entitlements at read time. User deletion cascades locally. Cancel hosted subscriptions separately before deleting an owner. Event identifiers expire after 30 days.
