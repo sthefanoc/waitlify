@@ -184,3 +184,24 @@ flowchart LR
 ~~~
 
 Billing never uses connected account headers or writes reservation outcomes. A signed notice queues a fresh read. Every fifteen minutes the scanner schedules each mapped owner independently. The subscription lock serializes provider reads with changes to local grants. Quota writes lock the affected campaign, then the owner, then any subscription. Dashboard counts are advisory. See [ADR 0010](../decisions/0010-billing.md).
+
+## Campaign host boundary
+
+```mermaid
+flowchart LR
+  Owner --> Dashboard --> Session[Session and CSRF] --> Claims[Owner domain API]
+  Claims --> DB[(PostgreSQL)]
+  Claims --> Queue[Redis]
+  Beat --> Queue --> Worker[Celery DNS checks]
+  Worker --> Resolver[Recursive DNS]
+  Worker --> DB
+  Visitor --> Alias[Validated alias]
+  Alias --> DB
+  Alias --> Shell[Public React build]
+  Shell --> Public[Campaign-bound public endpoints]
+  Public --> DB
+  Shell -->|paid signup| Canonical[Canonical publication]
+  Canonical --> Checkout[Existing Connect flow]
+```
+
+Alias middleware checks the exact host and current publication before dispatch. It isolates anonymous API requests in a two-route URL configuration, clears cookies and substitutes an allowed internal host only after matching method and path. Registration rechecks the domain under lock. Email links and Checkout return paths continue using the configured first-party origin. See [ADR 0011](../decisions/0011-domains.md).

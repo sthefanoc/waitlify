@@ -1,6 +1,6 @@
 # Waitlify
 
-Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Milestone 07 adds owner lead reporting. Milestone 08 queues receipts, launch announcements and password resets. Milestone 09 adds optional test-mode Stripe Connect reservations. Milestone 10 adds account-wide quotas and sandbox Stripe Billing.
+Waitlify is a waitlist platform in development. Milestone 01 provided a live API connection indicator, a custom Django identity model, PostgreSQL persistence and an OpenAPI contract. Milestone 02 adds email-based accounts with session authentication: registration, sign-in, sign-out, profile edits, password change and password reset by email. Milestone 03 adds private campaign management. Milestone 04 adds customizable public pages. Milestone 05 adds a questionnaire builder and read-only visitor previews. Milestone 06 opens published waitlists to registrations. Milestone 07 adds owner lead reporting. Milestone 08 queues receipts, launch announcements and password resets. Milestone 09 adds optional test-mode Stripe Connect reservations. Milestone 10 adds account-wide quotas and sandbox Stripe Billing. Milestone 11 adds managed subdomains and DNS-verified custom hostnames.
 
 ## Local setup
 
@@ -174,3 +174,11 @@ stripe listen --events checkout.session.completed,customer.subscription.created,
 ~~~
 
 Put this listener's signing secret in BILLING_WEBHOOK_SECRET locally. Keep STRIPE_WEBHOOK_SECRET for Connect. Restart API and jobs. Refresh usage after delivery. See the [contract](docs/api/billing.md), [decision](docs/decisions/0010-billing.md) and [verification checklist](docs/milestones/10-subscription-plans-and-feature-quotas.md).
+
+## Campaign domains
+
+Run the setup above including migrations, Redis, worker and Beat. Use `CAMPAIGN_ZONE=pages.localhost` locally. Keep `DJANGO_ALLOWED_HOSTS` limited to exact application hosts and set `DJANGO_FRONTEND_URL` to the dashboard origin. Run `npm run build` in `apps/web` after frontend changes. Django reads this build for aliases while Vite serves the dashboard.
+
+Open a campaign, choose **Manage domains**, claim a disposable label such as `demo`, then activate and publish. Open [demo.pages.localhost](http://demo.pages.localhost:8001/) with Django running on port 8001. If wildcard localhost resolution is unavailable, try `curl --resolve demo.pages.localhost:8001:127.0.0.1 http://demo.pages.localhost:8001/`. Removed managed names stay retired. The canonical share URL remains available independently.
+
+Free allows two managed names. Pro allows 25 managed and five custom. Use `cd apps/api && pytest modules/campaigns/tests/test_domains.py` for simulated DNS with two owners. Localhost is unsuitable as a public CNAME target. See the [domain contract](docs/api/domains.md), [DNS and TLS decision](docs/decisions/0011-domains.md), [validation record](docs/milestones/11-subdomains-and-custom-domains.md) and [draft](blog/11-subdomains-and-custom-domains.md).
