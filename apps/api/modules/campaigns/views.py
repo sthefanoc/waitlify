@@ -127,6 +127,11 @@ class Detail(OwnedCampaigns, generics.RetrieveUpdateDestroyAPIView):
     def perform_update(self, serializer):
         self.save_campaign(serializer)
 
+    def perform_destroy(self, instance):
+        if instance.leads.filter(reservation="pending").exists():
+            raise serializers.ValidationError("Wait for open checkouts to settle.")
+        super().perform_destroy(instance)
+
     @transaction.atomic
     def delete(self, request, *args, **kwargs):
         return super().delete(request, *args, **kwargs)

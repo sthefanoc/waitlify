@@ -7,7 +7,7 @@ from django.contrib.postgres.expressions import ArraySubquery
 from django.db.models import Case, Count, F, JSONField, OuterRef, Q, When
 from django.db.models.functions import JSONObject, TruncDate
 
-from .models import Answer
+from .models import CONFIRMED, Answer
 
 
 def filtered(campaign, filters):
@@ -57,7 +57,7 @@ def export_rows(rows):
     writer = csv.writer(buffer, quoting=csv.QUOTE_ALL)
     writer.writerow(["id", "name", "email", "registered_utc", "answers_json"])
     yield "\ufeff" + buffer.getvalue()
-    for row in with_history(rows).iterator(chunk_size=200):
+    for row in with_history(rows.filter(reservation__in=CONFIRMED)).iterator(chunk_size=200):
         buffer.seek(0)
         buffer.truncate()
         writer.writerow(
@@ -74,7 +74,8 @@ def export_rows(rows):
 
 def analytics(campaign):
     days = list(
-        campaign.leads.annotate(day=TruncDate("consented_at", tzinfo=UTC))
+        campaign.leads.filter(reservation__in=CONFIRMED)
+        .annotate(day=TruncDate("consented_at", tzinfo=UTC))
         .values("day")
         .annotate(count=Count("*"))
         .order_by("day")
@@ -82,7 +83,7 @@ def analytics(campaign):
     total = sum(day["count"] for day in days)
     # Collapse text before grouping so private prose never enters the report.
     buckets = (
-        Answer.objects.filter(lead__campaign=campaign)
+        Answer.objects.filter(lead__campaign=campaign, lead__reservation__in=CONFIRMED)
         .annotate(
             choice=Case(
                 When(

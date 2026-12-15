@@ -4,8 +4,12 @@ from django.db import models
 from django.db.models.fields.json import KT
 from django.db.models.functions import Cast, Lower, Trim
 
+CONFIRMED = ("free", "paid")
+
 
 class Lead(models.Model):
+    reservation = models.CharField(max_length=20, default="free")
+    paid_at = models.DateTimeField(null=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     campaign = models.ForeignKey(
         "campaigns.Campaign", on_delete=models.CASCADE, related_name="leads"

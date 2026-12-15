@@ -5,8 +5,12 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from modules.campaigns.views import PublicPage
 from modules.leads.views import Registration
 from modules.notifications.views import EmailSettings, Unsubscribe
+from modules.payments.views import Settings, Status, Webhook
 
 urlpatterns = [
+    path("api/campaigns/<uuid:pk>/payments/", Settings.as_view()),
+    path("api/public/payment/", Status.as_view()),
+    path("api/stripe/webhook/", Webhook.as_view()),
     path("api/campaigns/<uuid:pk>/email/", EmailSettings.as_view()),
     path("api/public/unsubscribe/", Unsubscribe.as_view()),
     path(
