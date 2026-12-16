@@ -1,0 +1,12 @@
+**
+!apps/api/requirements.txt
+!apps/api/manage.py
+!apps/api/config/**
+!apps/api/modules/**
+!apps/web/**
+**/node_modules
+**/dist
+**/__pycache__
+**/.env*
+**/test-results
+**/*.log

@@ -1,7 +1,8 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from config.operations import frontend
 from modules.billing.views import Billing, Hook
 from modules.campaigns.domain_views import Domains
 from modules.campaigns.views import PublicPage
@@ -32,4 +33,9 @@ urlpatterns = [
     path("api/campaigns/", include("modules.campaigns.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
+]
+
+urlpatterns += [
+    re_path(r"^(?P<asset>assets/[a-zA-Z0-9_-]+\.(?:js|css))$", frontend),
+    re_path(r"^(?!(?:api|admin|assets)(?:/|$)).*$", frontend),
 ]

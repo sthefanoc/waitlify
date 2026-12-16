@@ -194,3 +194,29 @@ CELERY_BEAT_SCHEDULE["billing"] = {"task": "billing.scan", "schedule": 900}
 CAMPAIGN_ZONE = env("CAMPAIGN_ZONE", default="pages.localhost").lower()
 CAMPAIGN_BUILD = BASE_DIR.parent / "web" / "dist"
 CELERY_BEAT_SCHEDULE["domains"] = {"task": "domains.scan", "schedule": 300}
+
+if env.bool("DJANGO_PRODUCTION", default=False):
+    from django.core.exceptions import ImproperlyConfigured
+
+    if (
+        DEBUG
+        or not SECURE_COOKIES
+        or len(SECRET_KEY) < 50
+        or "https://" + ALLOWED_HOSTS[0] != FRONTEND_URL
+        or len(ALLOWED_HOSTS) != 1
+        or CSRF_TRUSTED_ORIGINS
+        or not EMAIL_USE_TLS
+    ):
+        raise ImproperlyConfigured("Invalid production origin, cookies, SMTP or secret settings")
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 86400
+    SECURE_REFERRER_POLICY = "no-referrer"
+    REST_FRAMEWORK["NUM_PROXIES"] = 1
+    SESSION_COOKIE_NAME = "__Host-sessionid"
+    CSRF_COOKIE_NAME = "__Host-csrftoken"
+    LOGGING["loggers"]["django"] = {"handlers": ["console"], "propagate": False}
+    LOGGING["loggers"]["django.server"] = {"handlers": ["console"], "propagate": False}
+    CELERY_WORKER_HIJACK_ROOT_LOGGER = False
+    MIDDLEWARE.insert(0, "config.operations.Telemetry")
+DATABASES["default"].setdefault("OPTIONS", {}).setdefault("connect_timeout", 3)

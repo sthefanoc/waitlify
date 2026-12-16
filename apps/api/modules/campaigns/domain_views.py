@@ -9,6 +9,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as s
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from modules.billing.models import Subscription
@@ -65,8 +66,23 @@ def summary(campaign):
     )
 
 
+class AllocationThrottle(UserRateThrottle):
+    rate = "10/hour"
+    scope = "domain_allocation"
+
+    def allow_request(self, request, view):
+        if (
+            request.method != "POST"
+            or not isinstance(request.data, dict)
+            or request.data.get("action") != "managed"
+        ):
+            return True
+        return super().allow_request(request, view)
+
+
 @method_decorator(never_cache, name="dispatch")
 class Domains(APIView):
+    throttle_classes = (AllocationThrottle,)
     permission_classes = (IsAuthenticated,)
 
     @extend_schema(responses=DomainSummary)
@@ -80,7 +96,7 @@ class Domains(APIView):
             "queues DNS checks. Refresh with GET for the current state."
         ),
         request=DomainAction,
-        responses={200: DomainSummary, 400: dict, 404: dict, 409: dict},
+        responses={200: DomainSummary, 400: dict, 404: dict, 409: dict, 429: dict},
         parameters=[OpenApiParameter("X-CSRFToken", str, OpenApiParameter.HEADER, required=True)],
     )
     @transaction.atomic

@@ -42,3 +42,19 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: docker compose -p waitlify12 -f compose.smoke.yml up -d --build --wait
+      - run: sh infrastructure/check-release.sh
+      - working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - run: docker compose -p waitlify12 -f compose.smoke.yml down -v
+        if: always()

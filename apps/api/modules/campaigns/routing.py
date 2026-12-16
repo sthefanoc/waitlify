@@ -36,6 +36,11 @@ class PublicHosts:
         self.get_response = get_response
 
     def __call__(self, request):
+        if (
+            request.path_info == "/internal/certificate/"
+            and request.META.get("HTTP_HOST") == "api:8000"
+        ):
+            return certificate(request)
         try:
             request.get_host()
         except DisallowedHost:
@@ -52,17 +57,8 @@ class PublicHosts:
         return self.get_response(request)
 
     def public(self, request, host):
-        row = (
-            CampaignDomain.objects.select_related("campaign")
-            .filter(
-                hostname=host,
-                verified=True,
-                campaign__status="active",
-                campaign__public_key__isnull=False,
-            )
-            .first()
-        )
-        if not row or not live(row):
+        row = authorized(host)
+        if not row:
             return HttpResponseNotFound()
         campaign = row.campaign
         path = request.path_info
@@ -82,3 +78,26 @@ class PublicHosts:
         request.META.pop("HTTP_COOKIE", None)
         request.COOKIES = {}
         return self.get_response(request)
+
+
+def authorized(host):
+    if not valid(host):
+        return None
+    row = (
+        CampaignDomain.objects.select_related("campaign")
+        .filter(
+            hostname=host,
+            verified=True,
+            campaign__status="active",
+            campaign__public_key__isnull=False,
+        )
+        .first()
+    )
+    return row if row and live(row) else None
+
+
+def certificate(request):
+    host = request.GET.get("domain", "")
+    if request.method == "GET" and (host in settings.ALLOWED_HOSTS or authorized(host)):
+        return HttpResponse(status=204)
+    return HttpResponse(status=403)
