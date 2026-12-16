@@ -222,3 +222,22 @@ def test_removal_between_resolution_and_signup(monkeypatch):
     }
     assert visitor.post(a.page + "registrations/", body, format="json").status_code == 404
     assert not a.campaign.leads.exists()
+
+
+def test_allocation_budget_preserves_removal():
+    a = account("budget")
+    for i in range(10):
+        response = change(a, "managed", hostname=f"budget{i}")
+        assert response.status_code == 200
+        assert change(a, "remove", id=response.data["items"][0]["id"]).status_code == 200
+    assert change(a, "managed", hostname="another").status_code == 429
+
+
+def test_certificate_tracks_publication():
+    a = account("issue")
+    item = change(a, "managed", hostname="issue").json()["items"][0]
+    path = "/internal/certificate/?domain=" + item["hostname"]
+    assert a.client.get(path, HTTP_HOST="api:8000").status_code == 204
+    a.campaign.public_key = None
+    a.campaign.save()
+    assert a.client.get(path, HTTP_HOST="api:8000").status_code == 403

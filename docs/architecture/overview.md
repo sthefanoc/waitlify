@@ -205,3 +205,24 @@ flowchart LR
 ```
 
 Alias middleware checks the exact host and current publication before dispatch. It isolates anonymous API requests in a two-route URL configuration, clears cookies and substitutes an allowed internal host only after matching method and path. Registration rechecks the domain under lock. Email links and Checkout return paths continue using the configured first-party origin. See [ADR 0011](../decisions/0011-domains.md).
+
+## Release boundary
+
+```mermaid
+flowchart LR
+  Browser -->|HTTPS| Caddy
+  Caddy -->|private certificate query| Django
+  Caddy -->|original host| Django
+  Django --> React[Built assets]
+  Django --> DB[(PostgreSQL)]
+  Django --> Cache[(Throttle Redis)]
+  Django --> Broker[(Queue Redis)]
+  Beat --> Broker --> Worker
+  Worker --> DB
+  Worker --> SMTP
+  Worker --> DNS
+  Worker --> Stripe[Test Stripe]
+  DB --> Backup[Encrypted off-host copy]
+```
+
+Only Caddy accepts public connections. Host-based authorization happens before session processing. [ADR 0012](../decisions/0012-release.md) describes costs and the change to certificate issuance.

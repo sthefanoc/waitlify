@@ -9,6 +9,8 @@ class JsonFormatter(logging.Formatter):
                 "timestamp": record.created,
                 "level": record.levelname,
                 "logger": record.name,
-                "message": super().format(record),
+                "status": getattr(record, "status", None),
+                "ms": getattr(record, "ms", None),
+                "event": "response" if record.name == "http" else "log",
             }
         )

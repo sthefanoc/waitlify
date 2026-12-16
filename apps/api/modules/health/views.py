@@ -26,3 +26,25 @@ class HealthView(APIView):
     )
     def get(self, request: Request) -> Response:
         return Response(HealthSerializer({"status": "ok"}).data)
+
+
+class Ready(HealthView):
+    @extend_schema(auth=[], responses={200: HealthSerializer, 503: dict})
+    def get(self, request):
+        from django.conf import settings
+        from django.db import DatabaseError, connection
+        from redis import Redis, RedisError
+        from redis.backoff import NoBackoff
+        from redis.retry import Retry
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+            for url in (settings.CACHES["default"]["LOCATION"], settings.CELERY_BROKER_URL):
+                with Redis.from_url(
+                    url, socket_connect_timeout=1, socket_timeout=1, retry=Retry(NoBackoff(), 0)
+                ) as client:
+                    client.ping()
+        except (DatabaseError, RedisError):
+            return Response({"status": "unavailable"}, status=503)
+        return Response({"status": "ok"})
