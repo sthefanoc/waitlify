@@ -182,3 +182,16 @@ Run the setup above including migrations, Redis, worker and Beat. Use `CAMPAIGN_
 Open a campaign, choose **Manage domains**, claim a disposable label such as `demo`, then activate and publish. Open [demo.pages.localhost](http://demo.pages.localhost:8001/) with Django running on port 8001. If wildcard localhost resolution is unavailable, try `curl --resolve demo.pages.localhost:8001:127.0.0.1 http://demo.pages.localhost:8001/`. Removed managed names stay retired. The canonical share URL remains available independently.
 
 Free allows two managed names. Pro allows 25 managed and five custom. Use `cd apps/api && pytest modules/campaigns/tests/test_domains.py` for simulated DNS with two owners. Localhost is unsuitable as a public CNAME target. See the [domain contract](docs/api/domains.md), [DNS and TLS decision](docs/decisions/0011-domains.md), [validation record](docs/milestones/11-subdomains-and-custom-domains.md) and [draft](blog/11-subdomains-and-custom-domains.md).
+
+## Release rehearsal
+
+Use the [deployment and recovery guide](docs/operations.md) and [release decision](docs/decisions/0012-release.md). Keep the disposable project name below. It isolates the browser database, throttle counters, broker and mail from development. Start fresh for each run. Only use the cleanup command on this synthetic project.
+
+```sh
+docker compose -p waitlify12 -f compose.smoke.yml up -d --build --wait
+sh infrastructure/check-release.sh
+(cd apps/web && npm ci && npx playwright install chromium && npx playwright test)
+docker compose -p waitlify12 -f compose.smoke.yml down -v
+```
+
+Open http://127.0.0.1:58100 before cleanup. Mailpit runs on 58125. The script needs curl, OpenSSL and loopback port 58443. It validates release configuration and checks TLS with an ephemeral local issuer. The browser runs against the built app over loopback HTTP. Review [Milestone 12](docs/milestones/12-production-readiness-security-and-deployment.md) before any release. Payments remain test-only.

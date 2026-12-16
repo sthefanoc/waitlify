@@ -25,7 +25,7 @@ erDiagram
     uuid proof
     boolean verified
     datetime expires
-    datetime check_at
+    datetime check_at "indexed verification schedule"
     string error
   }
   MANAGED_NAME {
@@ -90,7 +90,7 @@ erDiagram
     string currency
     string return_path
     datetime created
-    datetime due
+    datetime due "backlog monitor"
     int revision
   }
   EVENT {
@@ -119,7 +119,7 @@ erDiagram
     uuid user_id FK
     string kind "exactly one target"
     string state
-    datetime due
+    datetime due "backlog monitor"
     datetime created
     smallint attempts
     string fingerprint "reset only"
@@ -207,3 +207,5 @@ Billing 0001 creates an optional owner snapshot and independent deduplication re
 ## Campaign domains
 
 Campaign migration 0005 enforces one row per kind per campaign and one verified mapping per lowercase hostname. Ownership follows Campaign. Deletion cascades to mappings. ManagedName stores issued labels independently so deletion cannot redirect old links to a different owner. Custom verification uses an expiring UUID challenge. See [ADR 0011](../decisions/0011-domains.md).
+
+The operational checks aggregate existing due times across tenants from a private management command. No new tracking table or migration is required. Certificate authorization reads the verified mapping, campaign publication and current subscription entitlement. Certificate material stays in Caddy storage.
